@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Hash Cloud</string>
+
+    <string name="welcome_to">Chào mừng đến với</string>
+    <string name="continue_with_google">Tiếp tục với Google</string>
+    <string name="terms_of_use">Điều khoản sử dụng</string>
+    <string name="privacy_policy">Chính sách quyền riêng tư</string>
+    <string name="sign_in">Đăng nhập</string>
+    <string name="accept_terms_first">Hãy đồng ý Điều khoản sử dụng và Chính sách quyền riêng tư để tiếp tục</string>
+    <string name="sign_in_failed">Đăng nhập thất bại. Vui lòng thử lại.</string>
+    <string name="local_profile_title">Tên của bạn</string>
+    <string name="local_profile_body">Bản dựng này chưa cấu hình đăng nhập Google nên hồ sơ chỉ lưu trên thiết bị này.</string>
+    <string name="name_hint">Tên</string>
+
+    <string name="my_hashtags">Hashtag của tôi</string>
+    <string name="edit">Sửa</string>
+    <string name="done">Xong</string>
+    <string name="no_hashtags">Chưa có hashtag nào</string>
+    <string name="add">Thêm</string>
+    <string name="personal_storage">Kho cá nhân</string>
+    <string name="limited_offer">1TB - Ưu đãi có hạn</string>
+    <string name="select_option">Vui lòng chọn</string>
+    <string name="create_hashtag">Tạo hashtag</string>
+    <string name="join_hashtag">Tham gia hashtag</string>
+    <string name="hashtag_name_hint">Tên hashtag</string>
+    <string name="hashtag_invalid">Dùng 2–30 chữ cái, chữ số hoặc dấu gạch dưới</string>
+    <string name="hashtag_duplicate">Bạn đã có hashtag này</string>
+    <string name="join_unavailable">Tham gia hashtag cần đồng bộ đám mây, bản dựng này chưa kết nối.</string>
+    <string name="create">Tạo</string>
+    <string name="join">Tham gia</string>
+    <string name="cancel">Hủy</string>
+    <string name="save">Lưu</string>
+    <string name="delete">Xóa</string>
+    <string name="ok">OK</string>
+    <plurals name="file_count">
+        <item quantity="other">%d tệp</item>
+    </plurals>
+    <string name="delete_hashtag_title">Xóa #%1$s?</string>
+    <string name="delete_hashtag_body">Mọi tệp trong hashtag này sẽ bị xóa khỏi thiết bị.</string>
+
+    <string name="back">Quay lại</string>
+    <string name="menu">Menu</string>
+    <string name="add_files">Thêm tệp</string>
+    <string name="set_password">Đặt mật khẩu</string>
+    <string name="change_password">Đổi mật khẩu</string>
+    <string name="remove_password">Gỡ mật khẩu</string>
+    <string name="enter_password">Nhập mật khẩu</string>
+    <string name="share_hashtag">Chia sẻ hashtag</string>
+    <string name="delete_hashtag">Xóa hashtag</string>
+    <string name="locked_title">Hashtag này đã khóa</string>
+    <string name="unlock">Mở khóa</string>
+    <string name="wrong_password">Sai mật khẩu</string>
+    <string name="password_saved">Đã lưu mật khẩu</string>
+    <string name="password_removed">Đã gỡ mật khẩu</string>
+    <string name="open">Mở</string>
+    <string name="share">Chia sẻ</string>
+    <string name="no_app_to_open">Không có ứng dụng nào mở được tệp này</string>
+    <string name="files_added">Đã thêm %1$d</string>
+    <string name="files_over_quota">Bỏ qua %1$d: không đủ dung lượng</string>
+    <string name="files_failed">Không đọc được %1$d</string>
+    <string name="delete_file_title">Xóa tệp này?</string>
+
+    <string name="my_profile">Hồ sơ của tôi</string>
+    <string name="username">Tên người dùng</string>
+    <string name="save_username">Lưu tên</string>
+    <string name="username_saved">Đã lưu tên người dùng</string>
+    <string name="storage">Dung lượng</string>
+    <string name="storage_used">Đã dùng: %1$s / Tổng: %2$s</string>
+    <string name="plus_badge">hashcloud+</string>
+    <string name="user">Tài khoản</string>
+    <string name="logout">Đăng xuất</string>
+    <string name="delete_account">Xóa tài khoản</string>
+    <string name="delete_account_body">Hồ sơ, hashtag và mọi tệp lưu trong ứng dụng sẽ bị xóa. Không thể hoàn tác.</string>
+
+    <string name="plus_storage_title">1.000 GB dung lượng</string>
+    <string name="plus_storage_body">Đủ để lưu và chia sẻ ảnh, video, tài liệu và mọi thứ khác.</string>
+    <string name="plus_speed_title">Tốc độ cao</string>
+    <string name="plus_speed_body">Tải lên và tải xuống siêu nhanh, xử lý tệp lớn dễ dàng.</string>
+    <string name="plus_secure_title">Riêng tư và an toàn</string>
+    <string name="plus_secure_body">Khóa bất kỳ hashtag nào bằng mật khẩu để chỉ đúng người mới vào được.</string>
+    <string name="plus_adfree_title">Không quảng cáo</string>
+    <string name="plus_adfree_body">Với hashcloud+ bạn sẽ không thấy quảng cáo nào.</string>
+    <string name="subscribe_for">Đăng ký %1$s/tháng</string>
+    <string name="plus_active">hashcloud+ đang hoạt động</string>
+    <string name="plus_cancel">Hủy hashcloud+</string>
+    <string name="plus_demo_on">Bản demo: đã bật hashcloud+ trên thiết bị này, không tính phí.</string>
+    <string name="plus_demo_off">Đã tắt hashcloud+</string>
+</resources>

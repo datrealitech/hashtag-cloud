@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Hash Cloud</string>
+    <string name="wordmark" translatable="false">hashcloud</string>
+
+    <string name="welcome_to">Welcome to</string>
+    <string name="continue_with_google">Continue with Google</string>
+    <string name="terms_of_use">Terms of Use</string>
+    <string name="privacy_policy">Privacy Policy</string>
+    <string name="sign_in">Sign in</string>
+    <string name="accept_terms_first">Accept the Terms of Use and Privacy Policy to continue</string>
+    <string name="sign_in_failed">Sign-in failed. Please try again.</string>
+    <string name="local_profile_title">Your name</string>
+    <string name="local_profile_body">Google sign-in isn\'t configured in this build, so your profile stays on this device.</string>
+    <string name="name_hint">Name</string>
+
+    <string name="my_hashtags">My hashtags</string>
+    <string name="edit">Edit</string>
+    <string name="done">Done</string>
+    <string name="no_hashtags">No hashtags yet</string>
+    <string name="add">Add</string>
+    <string name="personal_storage">Personal Storage</string>
+    <string name="limited_offer">1TB - Limited Offer</string>
+    <string name="select_option">Please select an option</string>
+    <string name="create_hashtag">Create hashtag</string>
+    <string name="join_hashtag">Join hashtag</string>
+    <string name="hashtag_name_hint">Hashtag name</string>
+    <string name="hashtag_invalid">Use 2–30 letters, numbers or underscores</string>
+    <string name="hashtag_duplicate">You already have this hashtag</string>
+    <string name="join_unavailable">Joining needs cloud sync, which isn\'t connected in this build yet.</string>
+    <string name="create">Create</string>
+    <string name="join">Join</string>
+    <string name="cancel">Cancel</string>
+    <string name="save">Save</string>
+    <string name="delete">Delete</string>
+    <string name="ok">OK</string>
+    <plurals name="file_count">
+        <item quantity="one">%d file</item>
+        <item quantity="other">%d files</item>
+    </plurals>
+    <string name="delete_hashtag_title">Delete #%1$s?</string>
+    <string name="delete_hashtag_body">All files in this hashtag will be removed from this device.</string>
+
+    <string name="back">Back</string>
+    <string name="menu">Menu</string>
+    <string name="add_files">Add files</string>
+    <string name="set_password">Set password</string>
+    <string name="change_password">Change password</string>
+    <string name="remove_password">Remove password</string>
+    <string name="enter_password">Enter password</string>
+    <string name="share_hashtag">Share hashtag</string>
+    <string name="delete_hashtag">Delete hashtag</string>
+    <string name="locked_title">This hashtag is locked</string>
+    <string name="unlock">Unlock</string>
+    <string name="wrong_password">Wrong password</string>
+    <string name="password_saved">Password saved</string>
+    <string name="password_removed">Password removed</string>
+    <string name="open">Open</string>
+    <string name="share">Share</string>
+    <string name="no_app_to_open">No app can open this file</string>
+    <string name="files_added">%1$d added</string>
+    <string name="files_over_quota">%1$d skipped: not enough storage</string>
+    <string name="files_failed">%1$d could not be read</string>
+    <string name="delete_file_title">Delete this file?</string>
+
+    <string name="my_profile">My profile</string>
+    <string name="username">Username</string>
+    <string name="save_username">Save username</string>
+    <string name="username_saved">Username saved</string>
+    <string name="storage">Storage</string>
+    <string name="storage_used">Used: %1$s / Total: %2$s</string>
+    <string name="plus_badge">hashcloud+</string>
+    <string name="user">User</string>
+    <string name="logout">Logout</string>
+    <string name="delete_account">Delete account</string>
+    <string name="delete_account_body">Your profile, hashtags and every file stored in the app will be erased. This can\'t be undone.</string>
+
+    <string name="plus_storage_title">1,000 GB of storage</string>
+    <string name="plus_storage_body">Enough to store and share your photos, videos, documents and everything else.</string>
+    <string name="plus_speed_title">High-speed</string>
+    <string name="plus_speed_body">Get super fast up- and downloads to handle large files with ease.</string>
+    <string name="plus_secure_title">Private and secure</string>
+    <string name="plus_secure_body">Lock any hashtag with a password so only the right people get in.</string>
+    <string name="plus_adfree_title">Ad-free experience</string>
+    <string name="plus_adfree_body">With hashcloud+ you will not receive any ads.</string>
+    <string name="subscribe_for">Subscribe for %1$s/month</string>
+    <string name="plus_active">hashcloud+ is active</string>
+    <string name="plus_cancel">Cancel hashcloud+</string>
+    <string name="plus_demo_on">Demo build: hashcloud+ enabled on this device, nothing was charged.</string>
+    <string name="plus_demo_off">hashcloud+ turned off</string>
+</resources>
