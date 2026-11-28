@@ -31,7 +31,15 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.remember
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -53,18 +61,23 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.realitech.hashcloud.R
 import dev.realitech.hashcloud.data.AppState
-import dev.realitech.hashcloud.data.CreateResult
 import dev.realitech.hashcloud.data.Hashtag
 
 private enum class HomeDialog { Options, Create, Join }
 
+/** Creates or joins a hashtag, then calls back with its id or an error string resource. */
+typealias SubmitHashtag = (join: Boolean, name: String, password: String, onDone: (String?, Int?) -> Unit) -> Unit
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     state: AppState,
     onProfile: () -> Unit,
+    refreshing: Boolean,
+    onRefresh: () -> Unit,
     onOpen: (String) -> Unit,
-    onCreate: (String) -> CreateResult,
-    onDelete: (String) -> Unit,
+    onSubmit: SubmitHashtag,
+    onRemove: (String) -> Unit,
     onPlus: () -> Unit,
 ) {
     var editing by rememberSaveable { mutableStateOf(false) }
@@ -109,16 +122,16 @@ fun HomeScreen(
             fontWeight = FontWeight.Bold,
         )
 
-        Box(Modifier.weight(1f).fillMaxWidth()) {
+        PullToRefreshBox(refreshing, onRefresh, Modifier.weight(1f).fillMaxWidth()) {
             if (hashtags.isEmpty()) {
                 Text(
                     stringResource(R.string.no_hashtags),
-                    Modifier.align(Alignment.Center),
+                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).wrapContentSize(),
                     color = Muted,
                     fontSize = 18.sp,
                 )
             } else {
-                LazyColumn(contentPadding = PaddingValues(bottom = 88.dp)) {
+                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 88.dp)) {
                     items(hashtags, key = { it.id }) { hashtag ->
                         HashtagRow(hashtag, editing, { onOpen(hashtag.id) }, { deleting = hashtag.id })
                     }
@@ -148,7 +161,7 @@ fun HomeScreen(
         ) {
             PillButton(
                 stringResource(R.string.personal_storage),
-                { onOpen(Hashtag.PERSONAL_ID) },
+                { state.personal?.let { onOpen(it.id) } },
                 Modifier.weight(1f),
                 icon = { Icon(Icons.Outlined.Lock, null) },
             )
@@ -177,34 +190,26 @@ fun HomeScreen(
             },
             confirmButton = {},
         )
-        HomeDialog.Create -> HashtagNameDialog(
-            title = stringResource(R.string.create_hashtag),
-            confirm = stringResource(R.string.create),
+        HomeDialog.Create, HomeDialog.Join -> HashtagNameDialog(
+            join = dialog == HomeDialog.Join,
             onDismiss = { dialog = null },
-            onSubmit = { name ->
-                when (val result = onCreate(name)) {
-                    is CreateResult.Created -> { dialog = null; onOpen(result.id); null }
-                    CreateResult.Invalid -> R.string.hashtag_invalid
-                    CreateResult.Duplicate -> R.string.hashtag_duplicate
-                }
-            },
-        )
-        HomeDialog.Join -> HashtagNameDialog(
-            title = stringResource(R.string.join_hashtag),
-            confirm = stringResource(R.string.join),
-            onDismiss = { dialog = null },
-            onSubmit = { R.string.join_unavailable },
+            onSubmit = onSubmit,
+            onDone = { id -> dialog = null; onOpen(id) },
         )
         null -> {}
     }
 
     hashtags.firstOrNull { it.id == deleting }?.let { hashtag ->
+        val owner = hashtag.ownerId == state.user?.id
         ConfirmDialog(
-            title = stringResource(R.string.delete_hashtag_title, hashtag.name),
-            body = stringResource(R.string.delete_hashtag_body),
-            confirm = stringResource(R.string.delete),
+            title = stringResource(
+                if (owner) R.string.delete_hashtag_title else R.string.leave_hashtag_title,
+                hashtag.name,
+            ),
+            body = stringResource(if (owner) R.string.delete_hashtag_body else R.string.leave_hashtag_body),
+            confirm = stringResource(if (owner) R.string.delete else R.string.leave),
             onDismiss = { deleting = null },
-            onConfirm = { deleting = null; onDelete(hashtag.id) },
+            onConfirm = { deleting = null; onRemove(hashtag.id) },
         )
     }
 }
@@ -251,32 +256,56 @@ private fun OptionRow(icon: ImageVector, label: String, onClick: () -> Unit) {
     }
 }
 
-/** [onSubmit] returns an error string resource to show under the field, or null on success. */
 @Composable
-private fun HashtagNameDialog(
-    title: String,
-    confirm: String,
-    onDismiss: () -> Unit,
-    onSubmit: (String) -> Int?,
-) {
+private fun HashtagNameDialog(join: Boolean, onDismiss: () -> Unit, onSubmit: SubmitHashtag, onDone: (String) -> Unit) {
     var name by rememberSaveable { mutableStateOf("") }
+    var password by rememberSaveable { mutableStateOf("") }
     var error by rememberSaveable { mutableStateOf<Int?>(null) }
+    var working by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(title) },
+        title = { Text(stringResource(if (join) R.string.join_hashtag else R.string.create_hashtag)) },
         text = {
-            OutlinedTextField(
-                name,
-                { name = it.removePrefix("#").take(30); error = null },
-                singleLine = true,
-                prefix = { Text("#") },
-                label = { Text(stringResource(R.string.hashtag_name_hint)) },
-                isError = error != null,
-                supportingText = error?.let { { Text(stringResource(it)) } },
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false),
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    name,
+                    { name = it.removePrefix("#").take(30); error = null },
+                    singleLine = true,
+                    prefix = { Text("#") },
+                    label = { Text(stringResource(R.string.hashtag_name_hint)) },
+                    isError = error != null,
+                    supportingText = error?.let { { Text(stringResource(it)) } },
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.None,
+                        autoCorrectEnabled = false,
+                    ),
+                )
+                if (join) {
+                    OutlinedTextField(
+                        password,
+                        { password = it; error = null },
+                        singleLine = true,
+                        label = { Text(stringResource(R.string.password_optional)) },
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            DialogButton(
+                stringResource(if (join) R.string.join else R.string.create),
+                {
+                    working = true
+                    onSubmit(join, name, password) { id, failure ->
+                        working = false
+                        error = failure
+                        if (id != null) onDone(id)
+                    }
+                },
+                enabled = name.isNotBlank() && !working,
             )
         },
-        confirmButton = { DialogButton(confirm, { error = onSubmit(name) }, enabled = name.isNotBlank()) },
         dismissButton = { DialogButton(stringResource(R.string.cancel), onDismiss) },
     )
 }

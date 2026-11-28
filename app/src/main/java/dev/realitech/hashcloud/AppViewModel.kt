@@ -6,9 +6,10 @@ import android.provider.OpenableColumns
 import androidx.annotation.StringRes
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import dev.realitech.hashcloud.data.CloudException
+import dev.realitech.hashcloud.data.CloudException.Reason
 import dev.realitech.hashcloud.data.CloudFile
 import dev.realitech.hashcloud.data.CloudRepository
-import dev.realitech.hashcloud.data.CreateResult
 import dev.realitech.hashcloud.data.IncomingFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
@@ -17,6 +18,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -31,71 +33,106 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val _messages = Channel<UiMessage>(Channel.BUFFERED)
     val messages = _messages.receiveAsFlow()
 
+    /** Number of network operations in flight. */
+    private val pending = MutableStateFlow(0)
     private val _busy = MutableStateFlow(false)
     val busy: StateFlow<Boolean> = _busy.asStateFlow()
 
-    /** Password-protected hashtags opened in this app session. */
-    private val _unlocked = MutableStateFlow(emptySet<String>())
-    val unlocked: StateFlow<Set<String>> = _unlocked.asStateFlow()
+    /** A saved session exists; the profile may still be loading. */
+    private val _hasSession = MutableStateFlow(repo.hasSession)
+    val hasSession: StateFlow<Boolean> = _hasSession.asStateFlow()
+
+    init {
+        refresh()
+    }
 
     fun notify(@StringRes res: Int, vararg args: Any) {
         _messages.trySend(UiMessage(res, *args))
     }
 
-    fun signIn(name: String, email: String?) = repo.signIn(name, email)
-
-    fun signOut() {
-        _unlocked.value = emptySet()
-        repo.signOut()
-    }
-
-    fun deleteAccount() = repo.deleteAccount()
-
-    fun rename(name: String) {
-        if (name.isBlank()) return
-        repo.rename(name)
-        notify(R.string.username_saved)
-    }
-
-    fun setPlus(plus: Boolean) {
-        repo.setPlus(plus)
-        notify(if (plus) R.string.plus_demo_on else R.string.plus_demo_off)
-    }
-
-    fun createHashtag(name: String): CreateResult = repo.createHashtag(name)
-
-    fun deleteHashtag(id: String) = repo.deleteHashtag(id)
-
-    fun setPassword(id: String, password: String?) {
-        viewModelScope.launch {
-            withContext(Dispatchers.Default) { repo.setPassword(id, password) }
-            _unlocked.update { it + id }
-            notify(if (password.isNullOrEmpty()) R.string.password_removed else R.string.password_saved)
+    /** Runs [block] off the main thread, reports failures as a message and returns null for them. */
+    private suspend fun <T> io(block: () -> T): T? {
+        pending.update { it + 1 }
+        _busy.value = true
+        return try {
+            withContext(Dispatchers.IO) { block() }
+        } catch (e: CloudException) {
+            notify(errorText(e.reason))
+            null
+        } finally {
+            _busy.value = pending.updateAndGet { it - 1 } > 0
+            _hasSession.value = repo.hasSession
         }
     }
 
-    fun unlock(id: String, password: String) {
+    private fun run(block: () -> Unit) {
+        viewModelScope.launch { io(block) }
+    }
+
+    fun refresh() {
+        if (repo.hasSession) run { repo.refresh() }
+    }
+
+    fun signInWithGoogle(idToken: String, nonce: String, name: String) = run { repo.signInWithGoogle(idToken, nonce, name) }
+
+    fun signInAsGuest(name: String) = run { repo.signInAsGuest(name) }
+
+    fun signOut() = run { repo.signOut() }
+
+    fun deleteAccount() = run { repo.deleteAccount() }
+
+    fun rename(name: String) {
+        viewModelScope.launch { if (io { repo.rename(name) } != null) notify(R.string.username_saved) }
+    }
+
+    /** Creates or joins a hashtag; [onDone] gets its id, or an error to show under the name field. */
+    fun submitHashtag(join: Boolean, name: String, password: String, onDone: (id: String?, error: Int?) -> Unit) {
         viewModelScope.launch {
-            val ok = withContext(Dispatchers.Default) { repo.checkPassword(id, password) }
-            if (ok) _unlocked.update { it + id } else notify(R.string.wrong_password)
+            pending.update { it + 1 }
+            try {
+                val id = withContext(Dispatchers.IO) {
+                    if (join) repo.joinHashtag(name, password) else repo.createHashtag(name)
+                }
+                onDone(id, null)
+            } catch (e: CloudException) {
+                onDone(null, errorText(e.reason))
+            } finally {
+                pending.update { it - 1 }
+            }
+        }
+    }
+
+    fun removeHashtag(id: String) = run { repo.removeHashtag(id) }
+
+    fun setPassword(id: String, password: String?) {
+        viewModelScope.launch {
+            if (io { repo.setPassword(id, password) } != null) {
+                notify(if (password.isNullOrEmpty()) R.string.password_removed else R.string.password_saved)
+            }
         }
     }
 
     fun addFiles(hashtagId: String, uris: List<Uri>) {
         if (uris.isEmpty()) return
         viewModelScope.launch {
-            _busy.value = true
-            val result = withContext(Dispatchers.IO) { repo.addFiles(hashtagId, uris.map(::incoming)) }
-            _busy.value = false
+            val result = io { repo.addFiles(hashtagId, uris.map(::incoming)) } ?: return@launch
             if (result.added > 0) notify(R.string.files_added, result.added)
-            if (result.overQuota > 0) notify(R.string.files_over_quota, result.overQuota)
+            if (result.tooLarge > 0) notify(R.string.files_too_large, result.tooLarge)
             if (result.failed > 0) notify(R.string.files_failed, result.failed)
         }
     }
 
-    fun deleteFile(hashtagId: String, fileId: String) = repo.deleteFile(hashtagId, fileId)
+    fun deleteFile(file: CloudFile) = run { repo.deleteFile(file) }
 
-    fun blob(hashtagId: String, file: CloudFile): File = repo.blob(hashtagId, file)
+    /** Downloads [file] if needed, then hands the local copy to [use] on the main thread. */
+    fun withBlob(file: CloudFile, use: (File) -> Unit) {
+        viewModelScope.launch { io { repo.blob(file) }?.let(use) }
+    }
+
+    /** Local copy for a thumbnail, or null when it can't be fetched. Never reports errors. */
+    suspend fun thumbnailBlob(file: CloudFile): File? =
+        if (file.size > MAX_THUMBNAIL_SOURCE) null
+        else withContext(Dispatchers.IO) { runCatching { repo.blob(file) }.getOrNull() }
 
     private fun incoming(uri: Uri): IncomingFile {
         val resolver = getApplication<Application>().contentResolver
@@ -107,5 +144,22 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return IncomingFile(name, resolver.getType(uri) ?: "application/octet-stream") {
             resolver.openInputStream(uri) ?: throw FileNotFoundException(uri.toString())
         }
+    }
+
+    private fun errorText(reason: Reason): Int = when (reason) {
+        Reason.INVALID_NAME -> R.string.hashtag_invalid
+        Reason.DUPLICATE -> R.string.hashtag_duplicate
+        Reason.NOT_FOUND -> R.string.hashtag_not_found
+        Reason.PASSWORD_REQUIRED -> R.string.password_required
+        Reason.WRONG_PASSWORD -> R.string.wrong_password
+        Reason.GUEST_DISABLED -> R.string.guest_disabled
+        Reason.SIGN_IN_FAILED -> R.string.sign_in_failed
+        Reason.SESSION_EXPIRED -> R.string.session_expired
+        Reason.NETWORK -> R.string.network_error
+        Reason.UNKNOWN -> R.string.unknown_error
+    }
+
+    private companion object {
+        const val MAX_THUMBNAIL_SOURCE = 8L * 1024 * 1024
     }
 }

@@ -11,7 +11,7 @@
     <string name="accept_terms_first">Accept the Terms of Use and Privacy Policy to continue</string>
     <string name="sign_in_failed">Sign-in failed. Please try again.</string>
     <string name="local_profile_title">Your name</string>
-    <string name="local_profile_body">Google sign-in isn\'t configured in this build, so your profile stays on this device.</string>
+    <string name="local_profile_body">Google sign-in isn\'t set up in this build yet. Continue with a guest account under this name.</string>
     <string name="name_hint">Name</string>
 
     <string name="my_hashtags">My hashtags</string>
@@ -27,7 +27,6 @@
     <string name="hashtag_name_hint">Hashtag name</string>
     <string name="hashtag_invalid">Use 2–30 letters, numbers or underscores</string>
     <string name="hashtag_duplicate">You already have this hashtag</string>
-    <string name="join_unavailable">Joining needs cloud sync, which isn\'t connected in this build yet.</string>
     <string name="create">Create</string>
     <string name="join">Join</string>
     <string name="cancel">Cancel</string>
@@ -39,7 +38,6 @@
         <item quantity="other">%d files</item>
     </plurals>
     <string name="delete_hashtag_title">Delete #%1$s?</string>
-    <string name="delete_hashtag_body">All files in this hashtag will be removed from this device.</string>
 
     <string name="back">Back</string>
     <string name="menu">Menu</string>
@@ -47,11 +45,9 @@
     <string name="set_password">Set password</string>
     <string name="change_password">Change password</string>
     <string name="remove_password">Remove password</string>
-    <string name="enter_password">Enter password</string>
+    <string name="enter_password">Password</string>
     <string name="share_hashtag">Share hashtag</string>
     <string name="delete_hashtag">Delete hashtag</string>
-    <string name="locked_title">This hashtag is locked</string>
-    <string name="unlock">Unlock</string>
     <string name="wrong_password">Wrong password</string>
     <string name="password_saved">Password saved</string>
     <string name="password_removed">Password removed</string>
@@ -59,7 +55,6 @@
     <string name="share">Share</string>
     <string name="no_app_to_open">No app can open this file</string>
     <string name="files_added">%1$d added</string>
-    <string name="files_over_quota">%1$d skipped: not enough storage</string>
     <string name="files_failed">%1$d could not be read</string>
     <string name="delete_file_title">Delete this file?</string>
 
@@ -73,7 +68,6 @@
     <string name="user">User</string>
     <string name="logout">Logout</string>
     <string name="delete_account">Delete account</string>
-    <string name="delete_account_body">Your profile, hashtags and every file stored in the app will be erased. This can\'t be undone.</string>
 
     <string name="plus_storage_title">1,000 GB of storage</string>
     <string name="plus_storage_body">Enough to store and share your photos, videos, documents and everything else.</string>
@@ -85,7 +79,21 @@
     <string name="plus_adfree_body">With hashcloud+ you will not receive any ads.</string>
     <string name="subscribe_for">Subscribe for %1$s/month</string>
     <string name="plus_active">hashcloud+ is active</string>
-    <string name="plus_cancel">Cancel hashcloud+</string>
-    <string name="plus_demo_on">Demo build: hashcloud+ enabled on this device, nothing was charged.</string>
-    <string name="plus_demo_off">hashcloud+ turned off</string>
+    <string name="guest_disabled">Guest sign-in is turned off on the server.</string>
+    <string name="session_expired">Your session has ended. Please sign in again.</string>
+    <string name="network_error">No connection. Check your network and try again.</string>
+    <string name="unknown_error">Something went wrong. Please try again.</string>
+    <string name="retry">Try again</string>
+    <string name="hashtag_not_found">No hashtag with this name</string>
+    <string name="password_required">This hashtag needs a password</string>
+    <string name="password_optional">Password (if it has one)</string>
+    <string name="password_hint">People will need this password to join.</string>
+    <string name="leave">Leave</string>
+    <string name="leave_hashtag">Leave hashtag</string>
+    <string name="leave_hashtag_title">Leave #%1$s?</string>
+    <string name="leave_hashtag_body">Files you added stay in the hashtag.</string>
+    <string name="delete_hashtag_body">All files in this hashtag will be deleted for every member.</string>
+    <string name="delete_account_body">Your profile, your hashtags and every file you uploaded will be erased. This can\'t be undone.</string>
+    <string name="files_too_large">%1$d skipped: over 50 MB or not enough storage</string>
+    <string name="plus_unavailable">Subscriptions aren\'t available yet.</string>
 </resources>

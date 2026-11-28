@@ -14,11 +14,9 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
-        buildConfigField(
-            "String",
-            "GOOGLE_WEB_CLIENT_ID",
-            "\"${(project.findProperty("GOOGLE_WEB_CLIENT_ID") as String?).orEmpty()}\"",
-        )
+        for (key in listOf("SUPABASE_URL", "SUPABASE_KEY", "GOOGLE_WEB_CLIENT_ID")) {
+            buildConfigField("String", key, "\"${(project.findProperty(key) as String?).orEmpty()}\"")
+        }
     }
 
     buildTypes {

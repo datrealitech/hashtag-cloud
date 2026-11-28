@@ -10,7 +10,7 @@
     <string name="accept_terms_first">Hãy đồng ý Điều khoản sử dụng và Chính sách quyền riêng tư để tiếp tục</string>
     <string name="sign_in_failed">Đăng nhập thất bại. Vui lòng thử lại.</string>
     <string name="local_profile_title">Tên của bạn</string>
-    <string name="local_profile_body">Bản dựng này chưa cấu hình đăng nhập Google nên hồ sơ chỉ lưu trên thiết bị này.</string>
+    <string name="local_profile_body">Bản dựng này chưa thiết lập đăng nhập Google. Tiếp tục bằng tài khoản khách với tên này.</string>
     <string name="name_hint">Tên</string>
 
     <string name="my_hashtags">Hashtag của tôi</string>
@@ -26,7 +26,6 @@
     <string name="hashtag_name_hint">Tên hashtag</string>
     <string name="hashtag_invalid">Dùng 2–30 chữ cái, chữ số hoặc dấu gạch dưới</string>
     <string name="hashtag_duplicate">Bạn đã có hashtag này</string>
-    <string name="join_unavailable">Tham gia hashtag cần đồng bộ đám mây, bản dựng này chưa kết nối.</string>
     <string name="create">Tạo</string>
     <string name="join">Tham gia</string>
     <string name="cancel">Hủy</string>
@@ -37,7 +36,6 @@
         <item quantity="other">%d tệp</item>
     </plurals>
     <string name="delete_hashtag_title">Xóa #%1$s?</string>
-    <string name="delete_hashtag_body">Mọi tệp trong hashtag này sẽ bị xóa khỏi thiết bị.</string>
 
     <string name="back">Quay lại</string>
     <string name="menu">Menu</string>
@@ -45,11 +43,9 @@
     <string name="set_password">Đặt mật khẩu</string>
     <string name="change_password">Đổi mật khẩu</string>
     <string name="remove_password">Gỡ mật khẩu</string>
-    <string name="enter_password">Nhập mật khẩu</string>
+    <string name="enter_password">Mật khẩu</string>
     <string name="share_hashtag">Chia sẻ hashtag</string>
     <string name="delete_hashtag">Xóa hashtag</string>
-    <string name="locked_title">Hashtag này đã khóa</string>
-    <string name="unlock">Mở khóa</string>
     <string name="wrong_password">Sai mật khẩu</string>
     <string name="password_saved">Đã lưu mật khẩu</string>
     <string name="password_removed">Đã gỡ mật khẩu</string>
@@ -57,7 +53,6 @@
     <string name="share">Chia sẻ</string>
     <string name="no_app_to_open">Không có ứng dụng nào mở được tệp này</string>
     <string name="files_added">Đã thêm %1$d</string>
-    <string name="files_over_quota">Bỏ qua %1$d: không đủ dung lượng</string>
     <string name="files_failed">Không đọc được %1$d</string>
     <string name="delete_file_title">Xóa tệp này?</string>
 
@@ -71,7 +66,6 @@
     <string name="user">Tài khoản</string>
     <string name="logout">Đăng xuất</string>
     <string name="delete_account">Xóa tài khoản</string>
-    <string name="delete_account_body">Hồ sơ, hashtag và mọi tệp lưu trong ứng dụng sẽ bị xóa. Không thể hoàn tác.</string>
 
     <string name="plus_storage_title">1.000 GB dung lượng</string>
     <string name="plus_storage_body">Đủ để lưu và chia sẻ ảnh, video, tài liệu và mọi thứ khác.</string>
@@ -83,7 +77,21 @@
     <string name="plus_adfree_body">Với hashcloud+ bạn sẽ không thấy quảng cáo nào.</string>
     <string name="subscribe_for">Đăng ký %1$s/tháng</string>
     <string name="plus_active">hashcloud+ đang hoạt động</string>
-    <string name="plus_cancel">Hủy hashcloud+</string>
-    <string name="plus_demo_on">Bản demo: đã bật hashcloud+ trên thiết bị này, không tính phí.</string>
-    <string name="plus_demo_off">Đã tắt hashcloud+</string>
+    <string name="guest_disabled">Máy chủ đang tắt đăng nhập khách.</string>
+    <string name="session_expired">Phiên đăng nhập đã hết. Vui lòng đăng nhập lại.</string>
+    <string name="network_error">Không có kết nối. Hãy kiểm tra mạng rồi thử lại.</string>
+    <string name="unknown_error">Đã xảy ra lỗi. Vui lòng thử lại.</string>
+    <string name="retry">Thử lại</string>
+    <string name="hashtag_not_found">Không có hashtag nào tên này</string>
+    <string name="password_required">Hashtag này cần mật khẩu</string>
+    <string name="password_optional">Mật khẩu (nếu có)</string>
+    <string name="password_hint">Người khác cần mật khẩu này để tham gia.</string>
+    <string name="leave">Rời</string>
+    <string name="leave_hashtag">Rời hashtag</string>
+    <string name="leave_hashtag_title">Rời #%1$s?</string>
+    <string name="leave_hashtag_body">Các tệp bạn đã thêm vẫn ở lại trong hashtag.</string>
+    <string name="delete_hashtag_body">Mọi tệp trong hashtag này sẽ bị xóa với tất cả thành viên.</string>
+    <string name="delete_account_body">Hồ sơ, các hashtag của bạn và mọi tệp bạn đã tải lên sẽ bị xóa. Không thể hoàn tác.</string>
+    <string name="files_too_large">Bỏ qua %1$d: quá 50 MB hoặc không đủ dung lượng</string>
+    <string name="plus_unavailable">Chưa hỗ trợ đăng ký gói.</string>
 </resources>

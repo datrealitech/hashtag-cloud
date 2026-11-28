@@ -1,123 +1,189 @@
 package dev.realitech.hashcloud.data
 
+import dev.realitech.hashcloud.data.CloudException.Reason
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
-import java.security.MessageDigest
-import java.security.SecureRandom
+import java.io.IOException
+import java.time.OffsetDateTime
 import java.util.UUID
-import javax.crypto.SecretKeyFactory
-import javax.crypto.spec.PBEKeySpec
 
 /**
- * On-device store for the profile, hashtags and file blobs. Everything lives
- * under [root]; a cloud backend would replace this class behind the same API.
+ * The app's view of the Supabase backend. Every call blocks on the network and
+ * throws [CloudException]; [state] is replaced after each successful change.
  */
-class CloudRepository(
-    private val root: File,
-    private val now: () -> Long = System::currentTimeMillis,
-) {
-    private val stateFile = File(root, "state.json")
-    private val blobs = File(root, "blobs")
-    private val lock = Any()
-
-    private val _state = MutableStateFlow(load())
+class CloudRepository(private val api: SupabaseApi, private val cacheDir: File) {
+    private val _state = MutableStateFlow(AppState())
     val state: StateFlow<AppState> = _state.asStateFlow()
 
-    fun signIn(name: String, email: String?) = mutate { state ->
-        val user = User(id = email ?: UUID.randomUUID().toString(), name = name.trim(), email = email)
-        val hashtags = if (state.hashtag(Hashtag.PERSONAL_ID) != null) state.hashtags
-        else state.hashtags + Hashtag(Hashtag.PERSONAL_ID, "personal", now())
-        state.copy(user = user, hashtags = hashtags)
+    /** True when a saved session exists, even before [refresh] has loaded the profile. */
+    val hasSession: Boolean get() = api.userId != null
+
+    /** [nonce] is the raw value whose SHA-256 was sent to Google. */
+    fun signInWithGoogle(idToken: String, nonce: String, name: String) = signIn(name) {
+        api.signIn("id_token", JSONObject().put("provider", "google").put("id_token", idToken).put("nonce", nonce))
     }
 
-    fun signOut() = mutate { it.copy(user = null) }
+    fun signInAsGuest(name: String) = signIn(name) { api.signInAnonymously() }
 
-    fun deleteAccount() {
-        synchronized(lock) {
-            blobs.deleteRecursively()
-            persist(AppState())
-            _state.value = AppState()
+    fun signInWithPassword(email: String, password: String, name: String) = signIn(name) {
+        api.signIn("password", JSONObject().put("email", email).put("password", password))
+    }
+
+    private fun signIn(name: String, authenticate: () -> Unit) = guarded {
+        try {
+            authenticate()
+        } catch (e: ApiException) {
+            throw CloudException(
+                if (e.code == "anonymous_provider_disabled") Reason.GUEST_DISABLED else Reason.SIGN_IN_FAILED, e,
+            )
         }
+        api.rpc("ensure_profile", JSONObject().put("p_name", name))
+        load()
     }
 
-    fun rename(name: String) = mutate { it.copy(user = it.user?.copy(name = name.trim())) }
+    fun refresh() = guarded { load() }
 
-    fun setPlus(plus: Boolean) = mutate { it.copy(user = it.user?.copy(plus = plus)) }
-
-    fun createHashtag(rawName: String): CreateResult = synchronized(lock) {
-        val name = normalizeName(rawName) ?: return CreateResult.Invalid
-        if (_state.value.hashtags.any { it.name == name }) return CreateResult.Duplicate
-        val hashtag = Hashtag(UUID.randomUUID().toString(), name, now())
-        mutate { it.copy(hashtags = it.hashtags + hashtag) }
-        CreateResult.Created(hashtag.id)
+    fun signOut() {
+        api.signOut()
+        reset()
     }
 
-    fun deleteHashtag(id: String) {
-        if (id == Hashtag.PERSONAL_ID) return
-        mutate { state -> state.copy(hashtags = state.hashtags.filterNot { it.id == id }) }
+    /** Removes this user's stored files, then the account and everything it owns. */
+    fun deleteAccount() = guarded {
+        val me = api.userId
+        load()
+        for (hashtag in _state.value.hashtags) {
+            for (file in hashtag.files) {
+                if (hashtag.ownerId == me || file.uploaderId == me) runCatching { api.deleteObject(BUCKET, file.path) }
+            }
+        }
+        api.rpc("delete_account")
+        api.clearSession()
+        reset()
+    }
+
+    fun rename(name: String) = guarded {
+        api.rpc("set_profile_name", JSONObject().put("p_name", name))
+        load()
+    }
+
+    /** Returns the new hashtag's id. */
+    fun createHashtag(rawName: String): String = guarded {
+        val name = normalizeName(rawName) ?: throw CloudException(Reason.INVALID_NAME)
+        val rows = try {
+            api.post("/rest/v1/hashtags", JSONObject().put("name", name), returnRows = true)
+        } catch (e: ApiException) {
+            throw when (e.code) {
+                "23505" -> CloudException(Reason.DUPLICATE, e)
+                "23514" -> CloudException(Reason.INVALID_NAME, e)
+                else -> e
+            }
+        }
+        load()
+        JSONArray(rows).getJSONObject(0).getString("id")
+    }
+
+    /** Returns the joined hashtag's id. */
+    fun joinHashtag(rawName: String, password: String?): String = guarded {
+        val name = normalizeName(rawName) ?: throw CloudException(Reason.INVALID_NAME)
+        val args = JSONObject().put("p_name", name).put("p_password", password.orEmpty())
+        val id = try {
+            api.rpc("join_hashtag", args)
+        } catch (e: ApiException) {
+            throw when (e.message.orEmpty().substringAfterLast(": ")) {
+                "hashtag_not_found" -> CloudException(Reason.NOT_FOUND, e)
+                "password_required" -> CloudException(Reason.PASSWORD_REQUIRED, e)
+                "wrong_password" -> CloudException(Reason.WRONG_PASSWORD, e)
+                else -> e
+            }
+        }
+        load()
+        id.trim().trim('"')
+    }
+
+    /** Deletes the hashtag when the user owns it, otherwise leaves it. */
+    fun removeHashtag(id: String) = guarded {
+        val hashtag = _state.value.hashtag(id) ?: return@guarded
+        if (hashtag.personal) return@guarded
+        if (hashtag.ownerId == api.userId) {
+            hashtag.files.forEach { runCatching { api.deleteObject(BUCKET, it.path) } }
+            api.delete("/rest/v1/hashtags?id=eq.$id")
+        } else {
+            api.delete("/rest/v1/hashtag_members?hashtag_id=eq.$id&user_id=eq.${api.userId}")
+        }
         File(blobs, id).deleteRecursively()
+        load()
     }
 
-    /** A null or empty [password] removes the lock. */
-    fun setPassword(id: String, password: String?) {
-        val salt = if (password.isNullOrEmpty()) null else ByteArray(16).also(SecureRandom()::nextBytes).toHex()
-        val hash = salt?.let { hashPassword(password!!, it) }
-        update(id) { it.copy(passwordSalt = salt, passwordHash = hash) }
+    /** A null or empty [password] lets anyone who knows the name join again. */
+    fun setPassword(id: String, password: String?) = guarded {
+        api.rpc("set_hashtag_password", JSONObject().put("p_hashtag", id).put("p_password", password.orEmpty()))
+        load()
     }
 
-    fun checkPassword(id: String, password: String): Boolean {
-        val hashtag = _state.value.hashtag(id) ?: return false
-        val salt = hashtag.passwordSalt ?: return true
-        return MessageDigest.isEqual(
-            hashPassword(password, salt).toByteArray(),
-            hashtag.passwordHash.orEmpty().toByteArray(),
-        )
-    }
-
-    /** Copies each file in, skipping any that would push usage past the quota. Blocking. */
-    fun addFiles(hashtagId: String, incoming: List<IncomingFile>): AddResult {
+    fun addFiles(hashtagId: String, incoming: List<IncomingFile>): AddResult = guarded {
         var added = 0
-        var overQuota = 0
+        var tooLarge = 0
         var failed = 0
+        var room = _state.value.run { quotaBytes - usedBytes }
         for (file in incoming) {
-            val state = _state.value
-            val uploader = state.user?.name ?: break
-            if (state.hashtag(hashtagId) == null) break
             val id = UUID.randomUUID().toString()
-            val name = file.name.replace(Regex("[/\\\\\\u0000]"), "_").ifBlank { "file" }
-            val target = File(File(File(blobs, hashtagId), id), name)
-            val size = try {
-                target.parentFile!!.mkdirs()
-                copyLimited(file, target, state.quotaBytes - state.usedBytes)
+            val key = "$hashtagId/$id"
+            val name = file.name.replace(Regex("[/\\\\\\u0000]"), "_").take(255).ifBlank { "file" }
+            val local = File(File(File(blobs, hashtagId), id), name)
+            var uploaded = false
+            try {
+                local.parentFile!!.mkdirs()
+                if (!copyLimited(file, local, minOf(room, MAX_FILE_BYTES))) {
+                    tooLarge++
+                    continue
+                }
+                api.upload(BUCKET, key, file.mime, local)
+                try {
+                    val row = JSONObject().put("id", id).put("hashtag_id", hashtagId).put("name", name).put("path", key)
+                    api.post("/rest/v1/files", row)
+                } catch (e: Exception) {
+                    runCatching { api.deleteObject(BUCKET, key) }
+                    throw e
+                }
+                room -= local.length()
+                added++
+                uploaded = true
             } catch (e: Exception) {
-                -2L
+                failed++
+            } finally {
+                // The copy of an uploaded file doubles as its download cache.
+                if (!uploaded) local.parentFile!!.deleteRecursively()
             }
-            if (size < 0) {
-                target.parentFile!!.deleteRecursively()
-                if (size == -1L) overQuota++ else failed++
-                continue
-            }
-            val cloudFile = CloudFile(id, name, file.mime, size, uploader, now())
-            update(hashtagId) { it.copy(files = it.files + cloudFile) }
-            added++
         }
-        return AddResult(added, overQuota, failed)
+        load()
+        AddResult(added, tooLarge, failed)
     }
 
-    fun deleteFile(hashtagId: String, fileId: String) {
-        update(hashtagId) { h -> h.copy(files = h.files.filterNot { it.id == fileId }) }
-        File(File(blobs, hashtagId), fileId).deleteRecursively()
+    fun deleteFile(file: CloudFile) = guarded {
+        runCatching { api.deleteObject(BUCKET, file.path) }
+        api.delete("/rest/v1/files?id=eq.${file.id}")
+        cacheFile(file).parentFile?.deleteRecursively()
+        load()
     }
 
-    fun blob(hashtagId: String, file: CloudFile): File =
-        File(File(File(blobs, hashtagId), file.id), file.name)
+    /** The file's bytes on disk, downloaded on first use. */
+    fun blob(file: CloudFile): File = guarded {
+        val local = cacheFile(file)
+        if (!local.exists() || local.length() != file.size) api.download(BUCKET, file.path, local)
+        local
+    }
 
-    /** Returns bytes written, or -1 if the file is larger than [limit]. */
-    private fun copyLimited(file: IncomingFile, target: File, limit: Long): Long {
+    private val blobs get() = File(cacheDir, "blobs")
+
+    private fun cacheFile(file: CloudFile) = File(File(blobs, file.path), file.name)
+
+    /** Copies into [target]; false when the source is larger than [limit]. */
+    private fun copyLimited(file: IncomingFile, target: File, limit: Long): Boolean {
         var total = 0L
         file.open().use { input ->
             target.outputStream().use { output ->
@@ -126,91 +192,90 @@ class CloudRepository(
                     val read = input.read(buffer)
                     if (read < 0) break
                     total += read
-                    if (total > limit) return -1
+                    if (total > limit) return false
                     output.write(buffer, 0, read)
                 }
             }
         }
-        return total
+        return true
     }
 
-    private fun update(id: String, transform: (Hashtag) -> Hashtag) = mutate { state ->
-        state.copy(hashtags = state.hashtags.map { if (it.id == id) transform(it) else it })
-    }
-
-    private fun mutate(transform: (AppState) -> AppState) = synchronized(lock) {
-        val next = transform(_state.value)
-        persist(next)
-        _state.value = next
-    }
-
-    private fun persist(state: AppState) {
-        root.mkdirs()
-        val tmp = File(root, "state.json.tmp")
-        tmp.writeText(state.toJson().toString())
-        if (!tmp.renameTo(stateFile)) {
-            stateFile.delete()
-            tmp.renameTo(stateFile)
+    private fun load() {
+        val me = api.userId ?: throw CloudException(Reason.SESSION_EXPIRED)
+        val profiles = JSONArray(api.get("/rest/v1/profiles?id=eq.$me&select=id,name,plus"))
+        if (profiles.length() == 0) {
+            // Signed in but never finished setup, or the account was deleted elsewhere.
+            api.clearSession()
+            reset()
+            throw CloudException(Reason.SESSION_EXPIRED)
         }
+        val profile = profiles.getJSONObject(0)
+        val rows = JSONArray(
+            api.get(
+                "/rest/v1/hashtags?select=id,name,owner,personal,has_password," +
+                    "files(id,name,mime,size,uploader,uploader_name,path,created_at)&order=created_at.desc",
+            ),
+        )
+        val usage = JSONObject(api.rpc("storage_usage"))
+        _state.value = AppState(
+            user = User(profile.getString("id"), profile.getString("name"), profile.getBoolean("plus")),
+            hashtags = (0 until rows.length()).map { hashtag(rows.getJSONObject(it)) },
+            usedBytes = usage.getLong("used"),
+            quotaBytes = usage.getLong("quota"),
+        )
     }
 
-    private fun load(): AppState = try {
-        if (stateFile.exists()) appStateFromJson(JSONObject(stateFile.readText())) else AppState()
-    } catch (e: Exception) {
-        AppState()
-    }
-
-    companion object {
-        private val NAME = Regex("^[\\p{L}\\p{N}_]{2,30}$")
-
-        fun normalizeName(raw: String): String? =
-            raw.trim().removePrefix("#").lowercase().takeIf { NAME.matches(it) }
-
-        private fun hashPassword(password: String, saltHex: String): String {
-            val spec = PBEKeySpec(password.toCharArray(), saltHex.toByteArray(), 20_000, 256)
-            return SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded.toHex()
-        }
-
-        private fun ByteArray.toHex() = joinToString("") { "%02x".format(it) }
-    }
-}
-
-private fun AppState.toJson() = JSONObject().apply {
-    user?.let {
-        put("user", JSONObject().put("id", it.id).put("name", it.name).putOpt("email", it.email).put("plus", it.plus))
-    }
-    put("hashtags", JSONArray(hashtags.map { h ->
-        JSONObject().put("id", h.id).put("name", h.name).put("createdAt", h.createdAt)
-            .putOpt("salt", h.passwordSalt).putOpt("hash", h.passwordHash)
-            .put("files", JSONArray(h.files.map { f ->
-                JSONObject().put("id", f.id).put("name", f.name).put("mime", f.mime)
-                    .put("size", f.size).put("uploader", f.uploader).put("addedAt", f.addedAt)
-            }))
-    }))
-}
-
-private fun appStateFromJson(json: JSONObject): AppState {
-    val user = json.optJSONObject("user")?.let {
-        User(it.getString("id"), it.getString("name"), it.optString("email").ifEmpty { null }, it.optBoolean("plus"))
-    }
-    val array = json.optJSONArray("hashtags") ?: JSONArray()
-    val hashtags = (0 until array.length()).map { i ->
-        val h = array.getJSONObject(i)
-        val files = h.getJSONArray("files")
-        Hashtag(
-            id = h.getString("id"),
-            name = h.getString("name"),
-            createdAt = h.getLong("createdAt"),
-            passwordSalt = h.optString("salt").ifEmpty { null },
-            passwordHash = h.optString("hash").ifEmpty { null },
-            files = (0 until files.length()).map { j ->
-                val f = files.getJSONObject(j)
+    private fun hashtag(json: JSONObject): Hashtag {
+        val files = json.getJSONArray("files")
+        return Hashtag(
+            id = json.getString("id"),
+            name = if (json.isNull("name")) "" else json.getString("name"),
+            ownerId = json.getString("owner"),
+            personal = json.getBoolean("personal"),
+            hasPassword = json.getBoolean("has_password"),
+            files = (0 until files.length()).map { i ->
+                val f = files.getJSONObject(i)
                 CloudFile(
-                    f.getString("id"), f.getString("name"), f.getString("mime"),
-                    f.getLong("size"), f.getString("uploader"), f.getLong("addedAt"),
+                    id = f.getString("id"),
+                    name = f.getString("name"),
+                    mime = f.getString("mime"),
+                    size = f.getLong("size"),
+                    uploader = f.getString("uploader_name"),
+                    uploaderId = f.getString("uploader"),
+                    addedAt = OffsetDateTime.parse(f.getString("created_at")).toInstant().toEpochMilli(),
+                    path = f.getString("path"),
                 )
             },
         )
     }
-    return AppState(user, hashtags)
+
+    private fun reset() {
+        _state.value = AppState()
+        blobs.deleteRecursively()
+    }
+
+    /** Translates transport and server failures into [CloudException]. */
+    private fun <T> guarded(block: () -> T): T = try {
+        block()
+    } catch (e: CloudException) {
+        throw e
+    } catch (e: ApiException) {
+        if (e.status == 401) {
+            reset()
+            throw CloudException(Reason.SESSION_EXPIRED, e)
+        }
+        throw CloudException(Reason.UNKNOWN, e)
+    } catch (e: IOException) {
+        throw CloudException(Reason.NETWORK, e)
+    }
+
+    companion object {
+        const val BUCKET = "files"
+        /** Per-file ceiling of the storage bucket. */
+        const val MAX_FILE_BYTES = 50L * 1024 * 1024
+        private val NAME = Regex("^[\\p{L}\\p{N}_]{2,30}$")
+
+        fun normalizeName(raw: String): String? =
+            raw.trim().removePrefix("#").lowercase().takeIf { NAME.matches(it) }
+    }
 }

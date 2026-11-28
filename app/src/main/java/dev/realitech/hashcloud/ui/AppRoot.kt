@@ -13,7 +13,15 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Scaffold
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
@@ -51,63 +59,94 @@ private const val PLUS_PRICE = "₫30,000"
 @Composable
 fun AppRoot(vm: AppViewModel = viewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
+    val hasSession by vm.hasSession.collectAsStateWithLifecycle()
+    val busy by vm.busy.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val context = LocalContext.current
 
     LaunchedEffect(Unit) {
         vm.messages.collect { snackbar.showSnackbar(context.getString(it.res, *it.args)) }
     }
+    // Pick up other members' changes whenever the app comes back to the foreground.
+    LifecycleResumeEffect(Unit) {
+        vm.refresh()
+        onPauseOrDispose {}
+    }
 
     Scaffold(snackbarHost = { SnackbarHost(snackbar) }, contentWindowInsets = WindowInsets(0, 0, 0, 0)) { padding ->
         Column(Modifier.padding(padding).fillMaxSize().background(Color.White)) {
             Spacer(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(Yellow))
             Box(Modifier.weight(1f).navigationBarsPadding()) {
-                if (state.user == null) SignedOut(vm) else SignedIn(vm, state, rememberNavController())
+                val user = state.user
+                when {
+                    user != null -> SignedIn(vm, state, user.id, busy, rememberNavController())
+                    hasSession -> Restoring(busy, vm::refresh, vm::signOut)
+                    else -> SignedOut(vm, busy)
+                }
             }
         }
     }
 }
 
+/** A saved session exists but the profile hasn't loaded, e.g. the app started offline. */
 @Composable
-private fun SignedOut(vm: AppViewModel) {
+private fun Restoring(busy: Boolean, onRetry: () -> Unit, onSignOut: () -> Unit) {
+    Column(
+        Modifier.fillMaxSize().padding(32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
+    ) {
+        CloudLogo(Modifier.size(140.dp))
+        if (busy) {
+            CircularProgressIndicator(color = Ink)
+        } else {
+            PillButton(stringResource(R.string.retry), onRetry)
+            DialogButton(stringResource(R.string.logout), onSignOut)
+        }
+    }
+}
+
+@Composable
+private fun SignedOut(vm: AppViewModel, busy: Boolean) {
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
     val scope = rememberCoroutineScope()
-    var localDialog by rememberSaveable { mutableStateOf(false) }
+    var guestDialog by rememberSaveable { mutableStateOf(false) }
 
-    LoginScreen(
-        onSignIn = {
-            val clientId = BuildConfig.GOOGLE_WEB_CLIENT_ID
-            if (clientId.isBlank()) {
-                localDialog = true
-            } else scope.launch {
-                try {
-                    val profile = googleSignIn(context, clientId)
-                    vm.signIn(profile.name, profile.email)
-                } catch (e: GetCredentialCancellationException) {
-                    // User closed the sheet.
-                } catch (e: Exception) {
-                    vm.notify(R.string.sign_in_failed)
+    Box {
+        LoginScreen(
+            onSignIn = {
+                val clientId = BuildConfig.GOOGLE_WEB_CLIENT_ID
+                if (clientId.isBlank()) {
+                    guestDialog = true
+                } else scope.launch {
+                    try {
+                        val google = googleSignIn(context, clientId)
+                        vm.signInWithGoogle(google.idToken, google.nonce, google.name)
+                    } catch (e: GetCredentialCancellationException) {
+                        // User closed the sheet.
+                    } catch (e: Exception) {
+                        vm.notify(R.string.sign_in_failed)
+                    }
                 }
-            }
-        },
-        onNeedConsent = { vm.notify(R.string.accept_terms_first) },
-        onOpenTerms = { uriHandler.openUri(TERMS_URL) },
-        onOpenPrivacy = { uriHandler.openUri(PRIVACY_URL) },
-    )
-    if (localDialog) {
-        LocalProfileDialog({ localDialog = false }) { name ->
-            localDialog = false
-            vm.signIn(name, null)
+            },
+            onNeedConsent = { vm.notify(R.string.accept_terms_first) },
+            onOpenTerms = { uriHandler.openUri(TERMS_URL) },
+            onOpenPrivacy = { uriHandler.openUri(PRIVACY_URL) },
+        )
+        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Ink, trackColor = Yellow)
+    }
+    if (guestDialog) {
+        LocalProfileDialog({ guestDialog = false }) { name ->
+            guestDialog = false
+            vm.signInAsGuest(name)
         }
     }
 }
 
 @Composable
-private fun SignedIn(vm: AppViewModel, state: AppState, nav: NavHostController) {
+private fun SignedIn(vm: AppViewModel, state: AppState, userId: String, busy: Boolean, nav: NavHostController) {
     val context = LocalContext.current
-    val busy by vm.busy.collectAsStateWithLifecycle()
-    val unlocked by vm.unlocked.collectAsStateWithLifecycle()
     val back: () -> Unit = { nav.popBackStack() }
 
     NavHost(nav, startDestination = "home") {
@@ -115,35 +154,42 @@ private fun SignedIn(vm: AppViewModel, state: AppState, nav: NavHostController) 
             HomeScreen(
                 state = state,
                 onProfile = { nav.navigate("profile") },
+                refreshing = busy,
+                onRefresh = vm::refresh,
                 onOpen = { nav.navigate("hashtag/$it") },
-                onCreate = vm::createHashtag,
-                onDelete = vm::deleteHashtag,
+                onSubmit = vm::submitHashtag,
+                onRemove = vm::removeHashtag,
                 onPlus = { nav.navigate("plus") },
             )
         }
         composable("hashtag/{id}") { entry ->
             val id = entry.arguments?.getString("id").orEmpty()
-            val hashtag = state.hashtag(id) ?: return@composable
+            val hashtag = state.hashtag(id)
+            if (hashtag == null) {
+                // Deleted here or by its owner while this screen was open.
+                LaunchedEffect(Unit) { nav.popBackStack("home", inclusive = false) }
+                return@composable
+            }
             val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) {
                 vm.addFiles(id, it)
             }
             HashtagScreen(
                 hashtag = hashtag,
-                locked = hashtag.hasPassword && id !in unlocked,
+                userId = userId,
                 busy = busy,
                 actions = HashtagActions(
                     onBack = back,
-                    onUnlock = { vm.unlock(id, it) },
+                    onRefresh = vm::refresh,
                     onAddFiles = { picker.launch(arrayOf("*/*")) },
-                    onOpenFile = {
-                        if (!context.openFile(it, vm.blob(id, it))) vm.notify(R.string.no_app_to_open)
+                    onOpenFile = { file ->
+                        vm.withBlob(file) { if (!context.openFile(file, it)) vm.notify(R.string.no_app_to_open) }
                     },
-                    onShareFile = { context.shareFile(it, vm.blob(id, it)) },
-                    onDeleteFile = { vm.deleteFile(id, it.id) },
+                    onShareFile = { file -> vm.withBlob(file) { context.shareFile(file, it) } },
+                    onDeleteFile = vm::deleteFile,
                     onSetPassword = { vm.setPassword(id, it) },
                     onShareHashtag = { context.shareText("#${hashtag.name}") },
-                    onDeleteHashtag = { nav.popBackStack(); vm.deleteHashtag(id) },
-                    blob = { vm.blob(id, it) },
+                    onRemoveHashtag = { vm.removeHashtag(id) },
+                    thumbnail = vm::thumbnailBlob,
                 ),
             )
         }
@@ -158,7 +204,7 @@ private fun SignedIn(vm: AppViewModel, state: AppState, nav: NavHostController) 
             )
         }
         composable("plus") {
-            PlusScreen(state.user?.plus == true, PLUS_PRICE, back, vm::setPlus)
+            PlusScreen(state.user?.plus == true, PLUS_PRICE, back) { vm.notify(R.string.plus_unavailable) }
         }
     }
 }

@@ -2,7 +2,17 @@ package dev.realitech.hashcloud
 
 import android.app.Application
 import dev.realitech.hashcloud.data.CloudRepository
+import dev.realitech.hashcloud.data.FileSessionStore
+import dev.realitech.hashcloud.data.SupabaseApi
+import java.io.File
 
 class HashCloudApp : Application() {
-    val repository: CloudRepository by lazy { CloudRepository(filesDir) }
+    val repository: CloudRepository by lazy {
+        val api = SupabaseApi(
+            BuildConfig.SUPABASE_URL,
+            BuildConfig.SUPABASE_KEY,
+            FileSessionStore(File(filesDir, "session.json")),
+        )
+        CloudRepository(api, cacheDir)
+    }
 }

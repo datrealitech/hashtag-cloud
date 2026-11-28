@@ -1,11 +1,6 @@
 package dev.realitech.hashcloud.data
 
-data class User(
-    val id: String,
-    val name: String,
-    val email: String? = null,
-    val plus: Boolean = false,
-)
+data class User(val id: String, val name: String, val plus: Boolean = false)
 
 data class CloudFile(
     val id: String,
@@ -13,7 +8,10 @@ data class CloudFile(
     val mime: String,
     val size: Long,
     val uploader: String,
+    val uploaderId: String,
     val addedAt: Long,
+    /** Object key in the storage bucket: "<hashtag id>/<file id>". */
+    val path: String,
 ) {
     val extension: String get() = name.substringAfterLast('.', "").lowercase().take(5)
     val baseName: String get() = if (extension.isEmpty()) name else name.substringBeforeLast('.')
@@ -22,46 +20,43 @@ data class CloudFile(
 
 data class Hashtag(
     val id: String,
+    /** Empty for personal storage. */
     val name: String,
-    val createdAt: Long,
-    val passwordSalt: String? = null,
-    val passwordHash: String? = null,
+    val ownerId: String,
+    val personal: Boolean = false,
+    val hasPassword: Boolean = false,
     val files: List<CloudFile> = emptyList(),
 ) {
-    val isPersonal: Boolean get() = id == PERSONAL_ID
-    val hasPassword: Boolean get() = passwordHash != null
     val size: Long get() = files.sumOf { it.size }
-
-    companion object {
-        const val PERSONAL_ID = "personal"
-    }
 }
 
 data class AppState(
     val user: User? = null,
     val hashtags: List<Hashtag> = emptyList(),
+    /** Bytes this user has uploaded, across every hashtag. */
+    val usedBytes: Long = 0,
+    val quotaBytes: Long = FREE_QUOTA,
 ) {
-    val usedBytes: Long get() = hashtags.sumOf { it.size }
-    val quotaBytes: Long get() = if (user?.plus == true) PLUS_QUOTA else FREE_QUOTA
-
     /** Hashtags shown on the home list; personal storage has its own entry point. */
-    val sharedHashtags: List<Hashtag> get() = hashtags.filterNot { it.isPersonal }
+    val sharedHashtags: List<Hashtag> get() = hashtags.filterNot { it.personal }
+    val personal: Hashtag? get() = hashtags.firstOrNull { it.personal }
 
     fun hashtag(id: String): Hashtag? = hashtags.firstOrNull { it.id == id }
 
     companion object {
         const val FREE_QUOTA = 1L shl 30
-        const val PLUS_QUOTA = 1000L shl 30
     }
 }
 
-sealed interface CreateResult {
-    data class Created(val id: String) : CreateResult
-    data object Invalid : CreateResult
-    data object Duplicate : CreateResult
+class CloudException(val reason: Reason, cause: Throwable? = null) : Exception(reason.name, cause) {
+    enum class Reason {
+        INVALID_NAME, DUPLICATE, NOT_FOUND, PASSWORD_REQUIRED, WRONG_PASSWORD,
+        GUEST_DISABLED, SIGN_IN_FAILED, SESSION_EXPIRED, NETWORK, UNKNOWN,
+    }
 }
 
 /** A file handed to the repository; [open] is called once, off the main thread. */
 class IncomingFile(val name: String, val mime: String, val open: () -> java.io.InputStream)
 
-data class AddResult(val added: Int, val overQuota: Int, val failed: Int)
+/** [tooLarge] counts files over the per-file limit or the remaining quota. */
+data class AddResult(val added: Int, val tooLarge: Int, val failed: Int)

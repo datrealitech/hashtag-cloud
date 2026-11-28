@@ -19,7 +19,6 @@ import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -29,12 +28,13 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.realitech.hashcloud.R
 
 @Composable
-fun PlusScreen(active: Boolean, price: String, onBack: () -> Unit, onToggle: (Boolean) -> Unit) {
+fun PlusScreen(active: Boolean, price: String, onBack: () -> Unit, onSubscribe: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         IconButton(onBack, Modifier.padding(8.dp)) {
             Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
@@ -63,16 +63,17 @@ fun PlusScreen(active: Boolean, price: String, onBack: () -> Unit, onToggle: (Bo
             Feature(Icons.Filled.AdsClick, R.string.plus_adfree_title, R.string.plus_adfree_body)
         }
         if (active) {
-            PillButton(
-                stringResource(R.string.plus_cancel),
-                { onToggle(false) },
-                Modifier.fillMaxWidth().padding(16.dp),
-                container = MaterialTheme.colorScheme.surfaceVariant,
+            Text(
+                stringResource(R.string.plus_active),
+                Modifier.fillMaxWidth().padding(24.dp),
+                color = Green,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
             )
         } else {
             PillButton(
                 stringResource(R.string.subscribe_for, price),
-                { onToggle(true) },
+                onSubscribe,
                 Modifier.fillMaxWidth().padding(16.dp),
                 container = Green,
                 content = Color.White,
