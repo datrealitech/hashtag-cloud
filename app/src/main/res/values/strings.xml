@@ -96,4 +96,5 @@
     <string name="delete_account_body">Your profile, your hashtags and every file you uploaded will be erased. This can\'t be undone.</string>
     <string name="files_too_large">%1$d skipped: over 50 MB or not enough storage</string>
     <string name="plus_unavailable">Subscriptions aren\'t available yet.</string>
+    <string name="no_file_picker">No app on this device can pick files</string>
 </resources>

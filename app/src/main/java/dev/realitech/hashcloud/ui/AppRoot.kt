@@ -1,5 +1,6 @@
 package dev.realitech.hashcloud.ui
 
+import android.content.ActivityNotFoundException
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -73,10 +75,10 @@ fun AppRoot(vm: AppViewModel = viewModel()) {
         onPauseOrDispose {}
     }
 
-    Scaffold(snackbarHost = { SnackbarHost(snackbar) }, contentWindowInsets = WindowInsets(0, 0, 0, 0)) { padding ->
+    Scaffold(snackbarHost = { SnackbarHost(snackbar, Modifier.navigationBarsPadding().imePadding()) }, contentWindowInsets = WindowInsets(0, 0, 0, 0)) { padding ->
         Column(Modifier.padding(padding).fillMaxSize().background(Color.White)) {
             Spacer(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(Yellow))
-            Box(Modifier.weight(1f).navigationBarsPadding()) {
+            Box(Modifier.weight(1f).navigationBarsPadding().imePadding()) {
                 val user = state.user
                 when {
                     user != null -> SignedIn(vm, state, user.id, busy, rememberNavController())
@@ -131,8 +133,9 @@ private fun SignedOut(vm: AppViewModel, busy: Boolean) {
                 }
             },
             onNeedConsent = { vm.notify(R.string.accept_terms_first) },
-            onOpenTerms = { uriHandler.openUri(TERMS_URL) },
-            onOpenPrivacy = { uriHandler.openUri(PRIVACY_URL) },
+            // openUri throws when the device has no browser.
+            onOpenTerms = { runCatching { uriHandler.openUri(TERMS_URL) } },
+            onOpenPrivacy = { runCatching { uriHandler.openUri(PRIVACY_URL) } },
         )
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Ink, trackColor = Yellow)
     }
@@ -180,7 +183,13 @@ private fun SignedIn(vm: AppViewModel, state: AppState, userId: String, busy: Bo
                 actions = HashtagActions(
                     onBack = back,
                     onRefresh = vm::refresh,
-                    onAddFiles = { picker.launch(arrayOf("*/*")) },
+                    onAddFiles = {
+                        try {
+                            picker.launch(arrayOf("*/*"))
+                        } catch (e: ActivityNotFoundException) {
+                            vm.notify(R.string.no_file_picker)
+                        }
+                    },
                     onOpenFile = { file ->
                         vm.withBlob(file) { if (!context.openFile(file, it)) vm.notify(R.string.no_app_to_open) }
                     },

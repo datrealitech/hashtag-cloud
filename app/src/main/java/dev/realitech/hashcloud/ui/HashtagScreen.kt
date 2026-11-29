@@ -58,6 +58,8 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -132,7 +134,7 @@ fun HashtagScreen(hashtag: Hashtag, userId: String, busy: Boolean, actions: Hash
         val days = remember(files) { files.map { Instant.ofEpochMilli(it.addedAt).atZone(zone).toLocalDate() } }
         PullToRefreshBox(isRefreshing = false, onRefresh = actions.onRefresh, Modifier.fillMaxSize()) {
             LazyVerticalGrid(
-                GridCells.Adaptive(88.dp),
+                GridCells.Adaptive(80.dp),
                 Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(16.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -211,7 +213,8 @@ private fun AddTile(onClick: () -> Unit) {
     val label = stringResource(R.string.add_files)
     Canvas(
         Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(24.dp))
-            .clickable(onClickLabel = label, role = Role.Button, onClick = onClick),
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = label },
     ) {
         val stroke = 4.dp.toPx()
         val radius = 22.dp.toPx()
@@ -240,7 +243,7 @@ private fun FileTile(
     onLongClick: () -> Unit,
 ) {
     Column(
-        Modifier.clip(RoundedCornerShape(24.dp)).combinedClickable(onClick = onClick, onLongClick = onLongClick),
+        Modifier.clip(RoundedCornerShape(8.dp)).combinedClickable(onClick = onClick, onLongClick = onLongClick),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         DateLabel(day)
@@ -306,6 +309,7 @@ private fun PasswordField(value: String, onChange: (String) -> Unit, onDone: () 
         onChange,
         singleLine = true,
         label = { Text(stringResource(R.string.enter_password)) },
+        colors = fieldColors(),
         textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
         visualTransformation = PasswordVisualTransformation(),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),

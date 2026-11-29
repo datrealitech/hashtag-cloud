@@ -174,9 +174,14 @@ class CloudRepository(private val api: SupabaseApi, private val cacheDir: File) 
     /** The file's bytes on disk, downloaded on first use. */
     fun blob(file: CloudFile): File = guarded {
         val local = cacheFile(file)
-        if (!local.exists() || local.length() != file.size) api.download(BUCKET, file.path, local)
+        // A thumbnail and "open" may ask for the same file at once; download it only once.
+        synchronized(downloads.computeIfAbsent(file.path) { Any() }) {
+            if (!local.exists() || local.length() != file.size) api.download(BUCKET, file.path, local)
+        }
         local
     }
+
+    private val downloads = java.util.concurrent.ConcurrentHashMap<String, Any>()
 
     private val blobs get() = File(cacheDir, "blobs")
 

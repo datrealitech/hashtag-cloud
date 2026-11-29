@@ -138,6 +138,7 @@ fun LocalProfileDialog(onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
                     { name = it.take(40) },
                     singleLine = true,
                     label = { Text(stringResource(R.string.name_hint)) },
+                    colors = fieldColors(),
                 )
             }
         },

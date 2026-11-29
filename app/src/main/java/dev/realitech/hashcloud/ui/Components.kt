@@ -19,6 +19,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -118,6 +119,13 @@ fun DialogButton(text: String, onClick: () -> Unit, enabled: Boolean = true, col
         Text(text, fontWeight = FontWeight.Bold)
     }
 }
+
+/** Outlined field colours: the brand yellow is too pale for labels and cursors on white. */
+@Composable
+fun fieldColors() = OutlinedTextFieldDefaults.colors(
+    focusedLabelColor = YellowText,
+    cursorColor = Ink,
+)
 
 fun formatSize(bytes: Long): String {
     val mb = 1L shl 20

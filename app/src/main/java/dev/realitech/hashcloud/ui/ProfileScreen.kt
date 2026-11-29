@@ -55,6 +55,7 @@ fun ProfileScreen(
                     focusedContainerColor = Color.Transparent,
                     unfocusedContainerColor = Color.Transparent,
                     focusedIndicatorColor = Ink,
+                    cursorColor = Ink,
                 ),
             )
             PillButton(

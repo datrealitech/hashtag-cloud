@@ -84,14 +84,16 @@ fun HomeScreen(
     var dialog by rememberSaveable { mutableStateOf<HomeDialog?>(null) }
     var deleting by rememberSaveable { mutableStateOf<String?>(null) }
     val hashtags = state.sharedHashtags
+    if (hashtags.isEmpty()) editing = false
 
     Column(Modifier.fillMaxSize()) {
         Row(
             Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            Box(Modifier.weight(1f)) {
             Row(
-                Modifier.weight(1f, fill = false).clip(CircleShape).clickable(onClick = onProfile)
+                Modifier.clip(CircleShape).clickable(onClick = onProfile)
                     .padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -104,8 +106,8 @@ fun HomeScreen(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            Spacer(Modifier.weight(1f))
-            if (hashtags.isNotEmpty() || editing) {
+            }
+            if (hashtags.isNotEmpty()) {
                 TextButton({ editing = !editing }) {
                     Text(
                         stringResource(if (editing) R.string.done else R.string.edit),
@@ -262,6 +264,7 @@ private fun HashtagNameDialog(join: Boolean, onDismiss: () -> Unit, onSubmit: Su
     var password by rememberSaveable { mutableStateOf("") }
     var error by rememberSaveable { mutableStateOf<Int?>(null) }
     var working by remember { mutableStateOf(false) }
+    val passwordError = error == R.string.password_required || error == R.string.wrong_password
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(if (join) R.string.join_hashtag else R.string.create_hashtag)) },
@@ -273,8 +276,9 @@ private fun HashtagNameDialog(join: Boolean, onDismiss: () -> Unit, onSubmit: Su
                     singleLine = true,
                     prefix = { Text("#") },
                     label = { Text(stringResource(R.string.hashtag_name_hint)) },
-                    isError = error != null,
-                    supportingText = error?.let { { Text(stringResource(it)) } },
+                    isError = error != null && !passwordError,
+                    supportingText = error?.takeIf { !passwordError }?.let { { Text(stringResource(it)) } },
+                    colors = fieldColors(),
                     keyboardOptions = KeyboardOptions(
                         capitalization = KeyboardCapitalization.None,
                         autoCorrectEnabled = false,
@@ -286,6 +290,9 @@ private fun HashtagNameDialog(join: Boolean, onDismiss: () -> Unit, onSubmit: Su
                         { password = it; error = null },
                         singleLine = true,
                         label = { Text(stringResource(R.string.password_optional)) },
+                        isError = passwordError,
+                        supportingText = error?.takeIf { passwordError }?.let { { Text(stringResource(it)) } },
+                        colors = fieldColors(),
                         visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     )

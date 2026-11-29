@@ -94,4 +94,5 @@
     <string name="delete_account_body">Hồ sơ, các hashtag của bạn và mọi tệp bạn đã tải lên sẽ bị xóa. Không thể hoàn tác.</string>
     <string name="files_too_large">Bỏ qua %1$d: quá 50 MB hoặc không đủ dung lượng</string>
     <string name="plus_unavailable">Chưa hỗ trợ đăng ký gói.</string>
+    <string name="no_file_picker">Máy này không có ứng dụng chọn tệp</string>
 </resources>
