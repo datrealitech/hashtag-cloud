@@ -13,6 +13,9 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.material3.ripple
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -247,12 +250,17 @@ private fun FileTile(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    // The whole cell is the touch target; the press ripple shows on the tile only.
+    val interaction = remember { MutableInteractionSource() }
+    Column(
+        Modifier.combinedClickable(interaction, indication = null, onClick = onClick, onLongClick = onLongClick),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
         DateLabel(day)
         Box(
             Modifier.fillMaxWidth().aspectRatio(1f)
                 .sticker(CardShape, fill = Wash, shadow = stickerColor(file.extension)).clip(CardShape)
-                .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+                .indication(interaction, ripple()),
         ) {
             val image = if (file.isImage) rememberThumbnail(file, thumbnail) else null
             if (image != null) {

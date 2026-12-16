@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -150,11 +152,12 @@ fun HomeScreen(
                 StorageBar(state.usedBytes, state.quotaBytes, Modifier.weight(1f))
                 Text(formatSize(state.quotaBytes), fontSize = 13.sp, fontWeight = FontWeight.Bold)
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            // Both buttons take the height of the taller one when a label wraps.
+            Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 PillButton(
                     stringResource(R.string.personal_storage),
                     { state.personal?.let { onOpen(it.id) } },
-                    Modifier.weight(1f),
+                    Modifier.weight(1f).fillMaxHeight(),
                     container = Mango,
                     content = Ink,
                     icon = { Icon(Icons.Outlined.Lock, null) },
@@ -163,7 +166,7 @@ fun HomeScreen(
                     PillButton(
                         stringResource(R.string.limited_offer),
                         onPlus,
-                        Modifier.weight(1f),
+                        Modifier.weight(1f).fillMaxHeight(),
                         icon = { Icon(Icons.Outlined.Storage, null) },
                     )
                 }
@@ -210,7 +213,7 @@ fun HomeScreen(
 @Composable
 private fun HashtagChip(hashtag: Hashtag, editing: Boolean, onClick: () -> Unit) {
     // Each hashtag keeps its own tilt and shadow colour; stickers straighten up while editing.
-    val tilt = if (editing) 0f else (Math.floorMod(hashtag.name.hashCode(), 11) - 5).toFloat()
+    val tilt = if (editing) 0f else (Math.floorMod(hashtag.name.hashCode(), 7) - 3).toFloat()
     val files = pluralStringResource(R.plurals.file_count, hashtag.files.size, hashtag.files.size)
     Row(
         Modifier.graphicsLayer { rotationZ = tilt }

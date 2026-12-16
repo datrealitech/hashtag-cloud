@@ -4,6 +4,13 @@ Native Android app (Kotlin, Jetpack Compose) for sharing files in hashtags:
 create a hashtag, drop files into it, let others join by name (optionally
 behind a password), and keep private files in Personal Storage.
 
+## Look
+
+Outlined "sticker" UI: flat colours, thick ink outlines, hard offset shadows,
+tilted hashtag chips. The building blocks are in `ui/Components.kt` and the
+palette in `ui/Theme.kt`. Type is Be Vietnam Pro, bundled in `res/font` under
+the SIL Open Font License (`licenses/BeVietnamPro-OFL.txt`).
+
 ## Build
 
 ```
