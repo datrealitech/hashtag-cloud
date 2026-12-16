@@ -95,4 +95,8 @@
     <string name="files_too_large">Bỏ qua %1$d: quá 50 MB hoặc không đủ dung lượng</string>
     <string name="plus_unavailable">Chưa hỗ trợ đăng ký gói.</string>
     <string name="no_file_picker">Máy này không có ứng dụng chọn tệp</string>
+    <string name="login_lead">Thả tệp vào một hashtag, ai tham gia hashtag đó cũng nhận được.</string>
+    <string name="login_chip_1">#ảnh</string>
+    <string name="login_chip_2">#tàiliệu</string>
+    <string name="login_chip_3">#nhóm</string>
 </resources>

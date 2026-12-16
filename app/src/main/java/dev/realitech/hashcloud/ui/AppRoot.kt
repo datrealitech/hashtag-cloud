@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Snackbar
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Alignment
@@ -75,9 +76,13 @@ fun AppRoot(vm: AppViewModel = viewModel()) {
         onPauseOrDispose {}
     }
 
-    Scaffold(snackbarHost = { SnackbarHost(snackbar, Modifier.navigationBarsPadding().imePadding()) }, contentWindowInsets = WindowInsets(0, 0, 0, 0)) { padding ->
-        Column(Modifier.padding(padding).fillMaxSize().background(Color.White)) {
-            Spacer(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(Yellow))
+    Scaffold(snackbarHost = {
+            SnackbarHost(snackbar, Modifier.navigationBarsPadding().imePadding()) {
+                Snackbar(it, shape = CardShape, containerColor = Ink, contentColor = Color.White)
+            }
+        }, contentWindowInsets = WindowInsets(0, 0, 0, 0)) { padding ->
+        Column(Modifier.padding(padding).fillMaxSize().background(Wash)) {
+            Spacer(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(Wash))
             Box(Modifier.weight(1f).navigationBarsPadding().imePadding()) {
                 val user = state.user
                 when {
@@ -100,7 +105,7 @@ private fun Restoring(busy: Boolean, onRetry: () -> Unit, onSignOut: () -> Unit)
     ) {
         CloudLogo(Modifier.size(140.dp))
         if (busy) {
-            CircularProgressIndicator(color = Ink)
+            CircularProgressIndicator(color = Cobalt)
         } else {
             PillButton(stringResource(R.string.retry), onRetry)
             DialogButton(stringResource(R.string.logout), onSignOut)
@@ -137,7 +142,7 @@ private fun SignedOut(vm: AppViewModel, busy: Boolean) {
             onOpenTerms = { runCatching { uriHandler.openUri(TERMS_URL) } },
             onOpenPrivacy = { runCatching { uriHandler.openUri(PRIVACY_URL) } },
         )
-        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Ink, trackColor = Yellow)
+        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Mint, trackColor = Wash)
     }
     if (guestDialog) {
         LocalProfileDialog({ guestDialog = false }) { name ->

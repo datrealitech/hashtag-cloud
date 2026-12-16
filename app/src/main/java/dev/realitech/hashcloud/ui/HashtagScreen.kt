@@ -1,7 +1,13 @@
 package dev.realitech.hashcloud.ui
 
 import android.graphics.BitmapFactory
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -25,14 +31,9 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -47,24 +48,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -106,14 +102,22 @@ fun HashtagScreen(hashtag: Hashtag, userId: String, busy: Boolean, actions: Hash
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     val title = if (hashtag.personal) stringResource(R.string.personal_storage) else "#${hashtag.name}"
 
-    Column(Modifier.fillMaxSize()) {
-        YellowTopBar(title, actions.onBack) {
+    Column(Modifier.fillMaxSize().background(Color.White)) {
+        TopBar(title, actions.onBack) {
             if (!hashtag.personal) {
-                IconButton({ menuOpen = true }) { Icon(Icons.Filled.Menu, stringResource(R.string.menu), tint = Ink) }
-                DropdownMenu(menuOpen, { menuOpen = false }) {
+                RoundIconButton(Icons.Filled.Menu, stringResource(R.string.menu), { menuOpen = true })
+                DropdownMenu(
+                    menuOpen,
+                    { menuOpen = false },
+                    shape = CardShape,
+                    containerColor = Color.White,
+                    border = BorderStroke(2.dp, Ink),
+                ) {
                     @Composable
-                    fun item(label: Int, onClick: () -> Unit) = DropdownMenuItem(
-                        text = { Text(stringResource(label)) },
+                    fun item(label: Int, danger: Boolean = false, onClick: () -> Unit) = DropdownMenuItem(
+                        text = {
+                            Text(stringResource(label), fontWeight = FontWeight.Bold, color = if (danger) Danger else Ink)
+                        },
                         onClick = { menuOpen = false; onClick() },
                     )
                     if (owner) {
@@ -122,12 +126,14 @@ fun HashtagScreen(hashtag: Hashtag, userId: String, busy: Boolean, actions: Hash
                         }
                         if (hashtag.hasPassword) item(R.string.remove_password) { actions.onSetPassword(null) }
                     }
-                    item(R.string.share_hashtag, actions.onShareHashtag)
-                    item(if (owner) R.string.delete_hashtag else R.string.leave_hashtag) { confirmRemove = true }
+                    item(R.string.share_hashtag, onClick = actions.onShareHashtag)
+                    item(if (owner) R.string.delete_hashtag else R.string.leave_hashtag, danger = true) {
+                        confirmRemove = true
+                    }
                 }
             }
         }
-        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Ink, trackColor = Yellow)
+        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Mint, trackColor = Wash)
 
         val files = remember(hashtag.files) { hashtag.files.sortedByDescending { it.addedAt } }
         val zone = remember { ZoneId.systemDefault() }
@@ -136,9 +142,9 @@ fun HashtagScreen(hashtag: Hashtag, userId: String, busy: Boolean, actions: Hash
             LazyVerticalGrid(
                 GridCells.Adaptive(80.dp),
                 Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(16.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 19.dp, top = 12.dp, bottom = 24.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 item(key = "add") {
                     Column {
@@ -174,10 +180,10 @@ fun HashtagScreen(hashtag: Hashtag, userId: String, busy: Boolean, actions: Hash
         )
     }
     hashtag.files.firstOrNull { it.id == selectedId }?.let { file ->
-        AlertDialog(
-            onDismissRequest = { selectedId = null },
-            title = { Text(file.name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-            text = { Text("${formatSize(file.size)} · ${file.uploader}") },
+        StickerDialog(
+            onDismiss = { selectedId = null },
+            title = file.name,
+            text = { Text("${formatSize(file.size)} · ${file.uploader}", color = Muted) },
             confirmButton = {
                 DialogButton(stringResource(R.string.open), { selectedId = null; actions.onOpenFile(file) })
             },
@@ -186,7 +192,7 @@ fun HashtagScreen(hashtag: Hashtag, userId: String, busy: Boolean, actions: Hash
                     DialogButton(
                         stringResource(R.string.delete),
                         { selectedId = null; actions.onDeleteFile(file) },
-                        color = MaterialTheme.colorScheme.error,
+                        color = Danger,
                     )
                 }
                 DialogButton(stringResource(R.string.share), { selectedId = null; actions.onShareFile(file) })
@@ -202,6 +208,8 @@ private fun DateLabel(day: LocalDate?) {
         day?.format(formatter).orEmpty(),
         Modifier.fillMaxWidth().height(22.dp),
         fontSize = 11.sp,
+        fontWeight = FontWeight.Bold,
+        color = Muted,
         maxLines = 1,
         softWrap = false,
         textAlign = TextAlign.Center,
@@ -212,24 +220,21 @@ private fun DateLabel(day: LocalDate?) {
 private fun AddTile(onClick: () -> Unit) {
     val label = stringResource(R.string.add_files)
     Canvas(
-        Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(24.dp))
+        Modifier.fillMaxWidth().aspectRatio(1f).clip(CardShape)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = label },
     ) {
-        val stroke = 4.dp.toPx()
-        val radius = 22.dp.toPx()
-        val arm = size.width * 0.28f
-        val inset = stroke / 2
-        val corner = Path().apply {
-            moveTo(inset, arm)
-            lineTo(inset, inset + radius)
-            arcTo(Rect(inset, inset, inset + 2 * radius, inset + 2 * radius), 180f, 90f, false)
-            lineTo(arm, inset)
-        }
-        repeat(4) { rotate(90f * it) { drawPath(corner, Yellow, style = Stroke(stroke, cap = StrokeCap.Round)) } }
-        val plus = size.width * 0.2f
-        drawLine(Ink, Offset(center.x - plus, center.y), Offset(center.x + plus, center.y), 1.5.dp.toPx())
-        drawLine(Ink, Offset(center.x, center.y - plus), Offset(center.x, center.y + plus), 1.5.dp.toPx())
+        val stroke = 2.dp.toPx()
+        drawRoundRect(
+            Muted,
+            Offset(stroke / 2, stroke / 2),
+            Size(size.width - stroke, size.height - stroke),
+            CornerRadius(12.dp.toPx()),
+            style = Stroke(stroke, pathEffect = PathEffect.dashPathEffect(floatArrayOf(7.dp.toPx(), 5.dp.toPx()))),
+        )
+        val plus = size.width * 0.17f
+        drawLine(Ink, Offset(center.x - plus, center.y), Offset(center.x + plus, center.y), 3.dp.toPx(), StrokeCap.Round)
+        drawLine(Ink, Offset(center.x, center.y - plus), Offset(center.x, center.y + plus), 3.dp.toPx(), StrokeCap.Round)
     }
 }
 
@@ -242,32 +247,37 @@ private fun FileTile(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
-    Column(
-        Modifier.clip(RoundedCornerShape(8.dp)).combinedClickable(onClick = onClick, onLongClick = onLongClick),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
         DateLabel(day)
-        Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(24.dp)).background(Yellow)) {
+        Box(
+            Modifier.fillMaxWidth().aspectRatio(1f)
+                .sticker(CardShape, fill = Wash, shadow = stickerColor(file.extension)).clip(CardShape)
+                .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+        ) {
             val image = if (file.isImage) rememberThumbnail(file, thumbnail) else null
             if (image != null) {
                 Image(image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                // The thumbnail covers the tile's own outline, so draw it again on top.
+                Box(Modifier.fillMaxSize().border(2.dp, Ink, CardShape))
             }
             if (file.extension.isNotEmpty()) {
                 Text(
                     file.extension,
                     Modifier.align(Alignment.BottomEnd).padding(6.dp)
-                        .background(if (image != null) Yellow else Color.Transparent, RoundedCornerShape(6.dp))
-                        .padding(horizontal = 4.dp),
+                        .background(Mango, CircleShape).border(1.5.dp, Ink, CircleShape)
+                        .padding(horizontal = 7.dp, vertical = 1.dp),
                     fontWeight = FontWeight.Bold,
-                    fontSize = 13.sp,
+                    fontSize = 11.sp,
+                    color = Ink,
                 )
             }
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(9.dp))
         Text(
             file.baseName,
-            fontSize = 13.sp,
-            lineHeight = 16.sp,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+            lineHeight = 15.sp,
             maxLines = 3,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
@@ -277,7 +287,7 @@ private fun FileTile(
             color = Muted,
             fontSize = 11.sp,
             lineHeight = 14.sp,
-            maxLines = 2,
+            maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
         )
@@ -303,30 +313,22 @@ private fun rememberThumbnail(cloudFile: CloudFile, load: suspend (CloudFile) ->
 }
 
 @Composable
-private fun PasswordField(value: String, onChange: (String) -> Unit, onDone: () -> Unit) {
-    OutlinedTextField(
-        value,
-        onChange,
-        singleLine = true,
-        label = { Text(stringResource(R.string.enter_password)) },
-        colors = fieldColors(),
-        textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
-        visualTransformation = PasswordVisualTransformation(),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-        keyboardActions = KeyboardActions(onDone = { if (value.isNotEmpty()) onDone() }),
-    )
-}
-
-@Composable
 private fun PasswordDialog(onDismiss: () -> Unit, onSave: (String) -> Unit) {
     var password by remember { mutableStateOf("") }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.set_password)) },
+    StickerDialog(
+        onDismiss = onDismiss,
+        title = stringResource(R.string.set_password),
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(stringResource(R.string.password_hint))
-                PasswordField(password, { password = it }) { onSave(password) }
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Text(stringResource(R.string.password_hint), color = Muted)
+                StickerField(
+                    password,
+                    { password = it },
+                    stringResource(R.string.enter_password),
+                    password = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { if (password.isNotEmpty()) onSave(password) }),
+                )
             }
         },
         confirmButton = { DialogButton(stringResource(R.string.save), { onSave(password) }, enabled = password.isNotEmpty()) },

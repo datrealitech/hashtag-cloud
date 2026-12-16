@@ -97,4 +97,8 @@
     <string name="files_too_large">%1$d skipped: over 50 MB or not enough storage</string>
     <string name="plus_unavailable">Subscriptions aren\'t available yet.</string>
     <string name="no_file_picker">No app on this device can pick files</string>
+    <string name="login_lead">Drop files into a hashtag and everyone who joins it gets them.</string>
+    <string name="login_chip_1">#photos</string>
+    <string name="login_chip_2">#docs</string>
+    <string name="login_chip_3">#team</string>
 </resources>

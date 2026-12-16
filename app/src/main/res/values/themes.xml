@@ -3,5 +3,5 @@
     <style name="Theme.HashCloud" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@android:color/white</item>
     </style>
-    <color name="brand_yellow">#FFD60A</color>
+    <color name="brand_yellow">#FFC93C</color>
 </resources>

@@ -5,57 +5,53 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Storage
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.foundation.layout.wrapContentSize
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.runtime.remember
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -68,7 +64,7 @@ private enum class HomeDialog { Options, Create, Join }
 /** Creates or joins a hashtag, then calls back with its id or an error string resource. */
 typealias SubmitHashtag = (join: Boolean, name: String, password: String, onDone: (String?, Int?) -> Unit) -> Unit
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun HomeScreen(
     state: AppState,
@@ -86,43 +82,34 @@ fun HomeScreen(
     val hashtags = state.sharedHashtags
     if (hashtags.isEmpty()) editing = false
 
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().background(Wash)) {
         Row(
-            Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 8.dp),
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.weight(1f)) {
-            Row(
-                Modifier.clip(CircleShape).clickable(onClick = onProfile)
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(Icons.Filled.Person, null)
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    state.user?.name.orEmpty(),
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            }
-            if (hashtags.isNotEmpty()) {
-                TextButton({ editing = !editing }) {
+                Row(
+                    Modifier.sticker(CircleShape, offset = 2.dp).clip(CircleShape)
+                        .clickable(role = Role.Button, onClick = onProfile)
+                        .padding(start = 10.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Filled.Person, null, Modifier.size(20.dp), tint = Ink)
+                    Spacer(Modifier.width(6.dp))
                     Text(
-                        stringResource(if (editing) R.string.done else R.string.edit),
-                        color = Ink,
+                        state.user?.name.orEmpty(),
                         fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
+            if (hashtags.isNotEmpty()) {
+                DialogButton(stringResource(if (editing) R.string.done else R.string.edit), { editing = !editing })
+            }
         }
-        Text(
-            stringResource(R.string.my_hashtags),
-            Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold,
-        )
+        Headline(stringResource(R.string.my_hashtags), Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp))
 
         PullToRefreshBox(refreshing, onRefresh, Modifier.weight(1f).fillMaxWidth()) {
             if (hashtags.isEmpty()) {
@@ -130,62 +117,66 @@ fun HomeScreen(
                     stringResource(R.string.no_hashtags),
                     Modifier.fillMaxSize().verticalScroll(rememberScrollState()).wrapContentSize(),
                     color = Muted,
-                    fontSize = 18.sp,
+                    fontSize = 17.sp,
                 )
             } else {
-                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 88.dp)) {
-                    items(hashtags, key = { it.id }) { hashtag ->
-                        HashtagRow(hashtag, editing, { onOpen(hashtag.id) }, { deleting = hashtag.id })
+                // The hashtag cloud: every hashtag is a tilted sticker.
+                FlowRow(
+                    Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                        .padding(start = 18.dp, end = 22.dp, top = 22.dp, bottom = 96.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    hashtags.forEach { hashtag ->
+                        HashtagChip(hashtag, editing) { if (editing) deleting = hashtag.id else onOpen(hashtag.id) }
                     }
                 }
             }
-            FloatingActionButton(
-                onClick = { dialog = HomeDialog.Options },
-                modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
-                containerColor = Yellow,
-                contentColor = Ink,
-                shape = RoundedCornerShape(16.dp),
-            ) { Icon(Icons.Filled.Add, stringResource(R.string.add)) }
+            Box(
+                Modifier.align(Alignment.BottomEnd).padding(20.dp).size(60.dp).sticker(CircleShape, fill = Mango)
+                    .clip(CircleShape).clickable(role = Role.Button) { dialog = HomeDialog.Options },
+                contentAlignment = Alignment.Center,
+            ) { Icon(Icons.Filled.Add, stringResource(R.string.add), Modifier.size(30.dp), tint = Ink) }
         }
 
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        Column(
+            Modifier.fillMaxWidth().background(androidx.compose.ui.graphics.Color.White)
+                .drawBehind { drawLine(Ink, Offset.Zero, Offset(size.width, 0f), 2.dp.toPx()) }
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Text(formatSize(state.usedBytes), style = MaterialTheme.typography.bodyMedium)
-            StorageBar(state.usedBytes, state.quotaBytes, Modifier.weight(1f))
-            Text(formatSize(state.quotaBytes), style = MaterialTheme.typography.bodyMedium)
-        }
-        Row(
-            Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            PillButton(
-                stringResource(R.string.personal_storage),
-                { state.personal?.let { onOpen(it.id) } },
-                Modifier.weight(1f),
-                icon = { Icon(Icons.Outlined.Lock, null) },
-            )
-            if (state.user?.plus != true) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(formatSize(state.usedBytes), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                StorageBar(state.usedBytes, state.quotaBytes, Modifier.weight(1f))
+                Text(formatSize(state.quotaBytes), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 PillButton(
-                    stringResource(R.string.limited_offer),
-                    onPlus,
+                    stringResource(R.string.personal_storage),
+                    { state.personal?.let { onOpen(it.id) } },
                     Modifier.weight(1f),
-                    container = Green,
-                    content = Color.White,
-                    icon = { Icon(Icons.Outlined.Storage, null) },
+                    container = Mango,
+                    content = Ink,
+                    icon = { Icon(Icons.Outlined.Lock, null) },
                 )
+                if (state.user?.plus != true) {
+                    PillButton(
+                        stringResource(R.string.limited_offer),
+                        onPlus,
+                        Modifier.weight(1f),
+                        icon = { Icon(Icons.Outlined.Storage, null) },
+                    )
+                }
             }
         }
     }
 
     when (dialog) {
-        HomeDialog.Options -> AlertDialog(
-            onDismissRequest = { dialog = null },
-            title = { Text(stringResource(R.string.select_option)) },
+        HomeDialog.Options -> StickerDialog(
+            onDismiss = { dialog = null },
+            title = stringResource(R.string.select_option),
             text = {
-                Column {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     OptionRow(Icons.Filled.Add, stringResource(R.string.create_hashtag)) { dialog = HomeDialog.Create }
                     OptionRow(Icons.Filled.Link, stringResource(R.string.join_hashtag)) { dialog = HomeDialog.Join }
                 }
@@ -217,31 +208,38 @@ fun HomeScreen(
 }
 
 @Composable
-private fun HashtagRow(hashtag: Hashtag, editing: Boolean, onOpen: () -> Unit, onDelete: () -> Unit) {
+private fun HashtagChip(hashtag: Hashtag, editing: Boolean, onClick: () -> Unit) {
+    // Each hashtag keeps its own tilt and shadow colour; stickers straighten up while editing.
+    val tilt = if (editing) 0f else (Math.floorMod(hashtag.name.hashCode(), 11) - 5).toFloat()
+    val files = pluralStringResource(R.plurals.file_count, hashtag.files.size, hashtag.files.size)
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(horizontal = 20.dp, vertical = 10.dp),
+        Modifier.graphicsLayer { rotationZ = tilt }
+            .sticker(CircleShape, shadow = if (editing) Danger else stickerColor(hashtag.name))
+            .clip(CircleShape)
+            .clickable(role = Role.Button, onClickLabel = files, onClick = onClick)
+            .padding(start = 16.dp, end = 12.dp, top = 9.dp, bottom = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Box(Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(Yellow), Alignment.Center) {
-            Text("#", fontSize = 24.sp, fontWeight = FontWeight.Bold)
-        }
-        Spacer(Modifier.width(16.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                "#${hashtag.name}",
-                fontWeight = FontWeight.Bold,
-                fontSize = 17.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            val count = pluralStringResource(R.plurals.file_count, hashtag.files.size, hashtag.files.size)
-            Text("$count · ${formatSize(hashtag.size)}", color = Muted, style = MaterialTheme.typography.bodyMedium)
-        }
-        if (hashtag.hasPassword) Icon(Icons.Filled.Lock, null, Modifier.padding(8.dp).size(18.dp), tint = Muted)
+        Text(
+            "#${hashtag.name}",
+            Modifier.weight(1f, fill = false),
+            fontWeight = FontWeight.Bold,
+            fontSize = 17.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (hashtag.hasPassword) Icon(Icons.Filled.Lock, null, Modifier.size(15.dp), tint = Muted)
         if (editing) {
-            IconButton(onDelete) {
-                Icon(Icons.Outlined.Delete, stringResource(R.string.delete), tint = MaterialTheme.colorScheme.error)
-            }
+            Icon(Icons.Filled.Close, stringResource(R.string.delete), Modifier.size(18.dp), tint = Danger)
+        } else {
+            Text(
+                hashtag.files.size.toString(),
+                Modifier.background(Wash, CircleShape).padding(horizontal = 8.dp, vertical = 1.dp),
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                color = Muted,
+            )
         }
     }
 }
@@ -249,12 +247,13 @@ private fun HashtagRow(hashtag: Hashtag, editing: Boolean, onOpen: () -> Unit, o
 @Composable
 private fun OptionRow(icon: ImageVector, label: String, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(vertical = 14.dp),
+        Modifier.fillMaxWidth().padding(end = 3.dp, bottom = 3.dp).sticker(CardShape, shadow = Mango).clip(CardShape)
+            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, null, tint = Yellow)
-        Spacer(Modifier.width(20.dp))
-        Text(label, fontSize = 18.sp, color = Ink)
+        Icon(icon, null, tint = Cobalt)
+        Spacer(Modifier.width(14.dp))
+        Text(label, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Ink)
     }
 }
 
@@ -265,35 +264,29 @@ private fun HashtagNameDialog(join: Boolean, onDismiss: () -> Unit, onSubmit: Su
     var error by rememberSaveable { mutableStateOf<Int?>(null) }
     var working by remember { mutableStateOf(false) }
     val passwordError = error == R.string.password_required || error == R.string.wrong_password
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(if (join) R.string.join_hashtag else R.string.create_hashtag)) },
+    StickerDialog(
+        onDismiss = onDismiss,
+        title = stringResource(if (join) R.string.join_hashtag else R.string.create_hashtag),
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                StickerField(
                     name,
                     { name = it.removePrefix("#").take(30); error = null },
-                    singleLine = true,
-                    prefix = { Text("#") },
-                    label = { Text(stringResource(R.string.hashtag_name_hint)) },
-                    isError = error != null && !passwordError,
-                    supportingText = error?.takeIf { !passwordError }?.let { { Text(stringResource(it)) } },
-                    colors = fieldColors(),
+                    stringResource(R.string.hashtag_name_hint),
+                    prefix = "#",
+                    error = error?.takeIf { !passwordError }?.let { stringResource(it) },
                     keyboardOptions = KeyboardOptions(
                         capitalization = KeyboardCapitalization.None,
                         autoCorrectEnabled = false,
                     ),
                 )
                 if (join) {
-                    OutlinedTextField(
+                    StickerField(
                         password,
                         { password = it; error = null },
-                        singleLine = true,
-                        label = { Text(stringResource(R.string.password_optional)) },
-                        isError = passwordError,
-                        supportingText = error?.takeIf { passwordError }?.let { { Text(stringResource(it)) } },
-                        colors = fieldColors(),
-                        visualTransformation = PasswordVisualTransformation(),
+                        stringResource(R.string.password_optional),
+                        password = true,
+                        error = error?.takeIf { passwordError }?.let { stringResource(it) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     )
                 }
@@ -313,17 +306,6 @@ private fun HashtagNameDialog(join: Boolean, onDismiss: () -> Unit, onSubmit: Su
                 enabled = name.isNotBlank() && !working,
             )
         },
-        dismissButton = { DialogButton(stringResource(R.string.cancel), onDismiss) },
-    )
-}
-
-@Composable
-fun ConfirmDialog(title: String, body: String?, confirm: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = body?.let { { Text(it) } },
-        confirmButton = { DialogButton(confirm, onConfirm, color = MaterialTheme.colorScheme.error) },
         dismissButton = { DialogButton(stringResource(R.string.cancel), onDismiss) },
     )
 }
