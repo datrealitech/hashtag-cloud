@@ -367,3 +367,33 @@ revoke execute on function public.report_file(uuid, text, text),
   public.request_account_deletion(text, text) from public, anon;
 grant execute on function public.report_file(uuid, text, text) to authenticated;
 grant execute on function public.request_account_deletion(text, text) to anon, authenticated;
+
+-- ================================================================ members
+-- Migration "hashtag_member_list_and_removal".
+
+-- Who is in a hashtag, for its members. Names live in profiles, which members
+-- cannot read directly, so this goes through a definer function.
+create function public.hashtag_member_list(p_hashtag uuid)
+returns table (user_id uuid, name text, joined_at timestamptz, is_owner boolean)
+language sql stable security definer set search_path = '' as $$
+  select m.user_id, p.name, m.joined_at, m.user_id = h.owner
+  from public.hashtag_members m
+  join public.profiles p on p.id = m.user_id
+  join public.hashtags h on h.id = m.hashtag_id
+  where m.hashtag_id = p_hashtag and public.is_member(p_hashtag)
+  order by (m.user_id = h.owner) desc, m.joined_at;
+$$;
+
+-- The owner takes someone out of a hashtag. Their files stay; set or change
+-- the join password to keep them from coming back.
+create function public.remove_hashtag_member(p_hashtag uuid, p_user uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.is_owner(p_hashtag) then raise exception 'not_owner'; end if;
+  if p_user = (select auth.uid()) then raise exception 'cannot_remove_owner'; end if;
+  delete from public.hashtag_members where hashtag_id = p_hashtag and user_id = p_user;
+end;
+$$;
+
+revoke execute on function public.hashtag_member_list(uuid), public.remove_hashtag_member(uuid, uuid) from public, anon;
+grant execute on function public.hashtag_member_list(uuid), public.remove_hashtag_member(uuid, uuid) to authenticated;
