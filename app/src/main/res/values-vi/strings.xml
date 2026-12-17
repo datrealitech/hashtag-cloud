@@ -115,4 +115,11 @@
     <string name="user_blocked">Đã chặn %1$s</string>
     <string name="blocked_people">Người đã chặn</string>
     <string name="unblock">Bỏ chặn</string>
+    <string name="invite_message">Tham gia #%1$s trên Hash Cloud: %2$s</string>
+    <string name="show_qr">Hiện mã QR</string>
+    <string name="qr_description">Mã QR để tham gia #%1$s</string>
+    <string name="qr_hint">Quét bằng camera điện thoại để tham gia hashtag này.</string>
+    <plurals name="add_shared_files">
+        <item quantity="other">Thêm %d tệp vào…</item>
+    </plurals>
 </resources>

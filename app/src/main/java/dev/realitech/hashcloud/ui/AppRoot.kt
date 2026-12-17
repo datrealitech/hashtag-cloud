@@ -48,6 +48,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import dev.realitech.hashcloud.AppViewModel
 import dev.realitech.hashcloud.BuildConfig
+import dev.realitech.hashcloud.Invite
 import dev.realitech.hashcloud.R
 import dev.realitech.hashcloud.data.AppState
 import kotlinx.coroutines.launch
@@ -158,6 +159,9 @@ private fun SignedIn(vm: AppViewModel, state: AppState, userId: String, busy: Bo
     val back: () -> Unit = { nav.popBackStack() }
     // The paid plan stays out of reach until it can actually be bought.
     val openPlus: (() -> Unit)? = if (BuildConfig.PLUS_ENABLED) ({ nav.navigate("plus") }) else null
+    val invite by vm.pendingJoin.collectAsStateWithLifecycle()
+    val shared by vm.pendingShare.collectAsStateWithLifecycle()
+    val joined = invite?.let { name -> state.sharedHashtags.firstOrNull { it.name == name } }
 
     NavHost(nav, startDestination = "home") {
         composable("home") {
@@ -170,6 +174,8 @@ private fun SignedIn(vm: AppViewModel, state: AppState, userId: String, busy: Bo
                 onSubmit = vm::submitHashtag,
                 onRemove = vm::removeHashtag,
                 onPlus = openPlus,
+                invite = invite.takeIf { joined == null },
+                onInviteShown = vm::consumePendingJoin,
             )
         }
         composable("hashtag/{id}") { entry ->
@@ -205,7 +211,10 @@ private fun SignedIn(vm: AppViewModel, state: AppState, userId: String, busy: Bo
                     onReportFile = vm::reportFile,
                     onBlockUploader = vm::blockUploader,
                     onSetPassword = { vm.setPassword(id, it) },
-                    onShareHashtag = { context.shareText("#${hashtag.name}") },
+                    onShareHashtag = {
+                        val link = Invite.url(BuildConfig.LEGAL_BASE_URL, hashtag.name)
+                        context.shareText(context.getString(R.string.invite_message, hashtag.name, link))
+                    },
                     onRemoveHashtag = { vm.removeHashtag(id) },
                     thumbnail = vm::thumbnailBlob,
                 ),
@@ -224,6 +233,23 @@ private fun SignedIn(vm: AppViewModel, state: AppState, userId: String, busy: Bo
         }
         composable("plus") {
             PlusScreen(state.user?.plus == true, PLUS_PRICE, back) { vm.notify(R.string.plus_unavailable) }
+        }
+    }
+
+    // An invite link was opened: go to the hashtag if already a member, else to the Join dialog on home.
+    LaunchedEffect(invite) {
+        if (invite == null) return@LaunchedEffect
+        if (joined != null) {
+            vm.consumePendingJoin()
+            nav.navigate("hashtag/${joined.id}") { popUpTo("home") }
+        } else {
+            nav.popBackStack("home", inclusive = false)
+        }
+    }
+    if (shared.isNotEmpty()) {
+        ShareTargetDialog(shared.size, state, vm::discardPendingShare) { id ->
+            vm.addPendingShare(id)
+            nav.navigate("hashtag/$id") { popUpTo("home") }
         }
     }
 }

@@ -36,7 +36,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -78,12 +80,23 @@ fun HomeScreen(
     onRemove: (String) -> Unit,
     /** Null while the paid plan is not on sale; the offer button is then hidden. */
     onPlus: (() -> Unit)?,
+    /** Hashtag name from an invite link: opens the Join dialog with it, then [onInviteShown] is called. */
+    invite: String? = null,
+    onInviteShown: () -> Unit = {},
 ) {
     var editing by rememberSaveable { mutableStateOf(false) }
     var dialog by rememberSaveable { mutableStateOf<HomeDialog?>(null) }
     var deleting by rememberSaveable { mutableStateOf<String?>(null) }
+    var joinName by rememberSaveable { mutableStateOf("") }
     val hashtags = state.sharedHashtags
     if (hashtags.isEmpty()) editing = false
+    LaunchedEffect(invite) {
+        if (invite != null) {
+            joinName = invite
+            dialog = HomeDialog.Join
+            onInviteShown()
+        }
+    }
 
     Column(Modifier.fillMaxSize().background(Wash)) {
         Row(
@@ -182,17 +195,21 @@ fun HomeScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     OptionRow(Icons.Filled.Add, stringResource(R.string.create_hashtag)) { dialog = HomeDialog.Create }
-                    OptionRow(Icons.Filled.Link, stringResource(R.string.join_hashtag)) { dialog = HomeDialog.Join }
+                    OptionRow(Icons.Filled.Link, stringResource(R.string.join_hashtag)) { joinName = ""; dialog = HomeDialog.Join }
                 }
             },
             confirmButton = {},
         )
-        HomeDialog.Create, HomeDialog.Join -> HashtagNameDialog(
-            join = dialog == HomeDialog.Join,
-            onDismiss = { dialog = null },
-            onSubmit = onSubmit,
-            onDone = { id -> dialog = null; onOpen(id) },
-        )
+        // Keyed so that a second invite link replaces the name in a dialog that is already open.
+        HomeDialog.Create, HomeDialog.Join -> key(dialog, joinName) {
+            HashtagNameDialog(
+                join = dialog == HomeDialog.Join,
+                onDismiss = { dialog = null },
+                onSubmit = onSubmit,
+                onDone = { id -> dialog = null; onOpen(id) },
+                initialName = if (dialog == HomeDialog.Join) joinName else "",
+            )
+        }
         null -> {}
     }
 
@@ -249,8 +266,14 @@ private fun HashtagChip(hashtag: Hashtag, editing: Boolean, onClick: () -> Unit)
 }
 
 @Composable
-private fun HashtagNameDialog(join: Boolean, onDismiss: () -> Unit, onSubmit: SubmitHashtag, onDone: (String) -> Unit) {
-    var name by rememberSaveable { mutableStateOf("") }
+private fun HashtagNameDialog(
+    join: Boolean,
+    onDismiss: () -> Unit,
+    onSubmit: SubmitHashtag,
+    onDone: (String) -> Unit,
+    initialName: String = "",
+) {
+    var name by rememberSaveable { mutableStateOf(initialName) }
     var password by rememberSaveable { mutableStateOf("") }
     var error by rememberSaveable { mutableStateOf<Int?>(null) }
     var working by remember { mutableStateOf(false) }

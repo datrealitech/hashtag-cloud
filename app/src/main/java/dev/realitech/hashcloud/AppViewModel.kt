@@ -1,9 +1,12 @@
 package dev.realitech.hashcloud
 
 import android.app.Application
+import android.content.ContentResolver
+import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.annotation.StringRes
+import androidx.core.content.IntentCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import dev.realitech.hashcloud.data.CloudException
@@ -43,8 +46,53 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val _hasSession = MutableStateFlow(repo.hasSession)
     val hasSession: StateFlow<Boolean> = _hasSession.asStateFlow()
 
+    /** Hashtag name from an invite link, waiting for the Join dialog. */
+    private val _pendingJoin = MutableStateFlow<String?>(null)
+    val pendingJoin: StateFlow<String?> = _pendingJoin.asStateFlow()
+
+    /** Files shared from another app, waiting for the user to pick a hashtag. */
+    private val _pendingShare = MutableStateFlow<List<Uri>>(emptyList())
+    val pendingShare: StateFlow<List<Uri>> = _pendingShare.asStateFlow()
+
     init {
         refresh()
+    }
+
+    /** Picks up an invite link or shared files from the intent that opened the activity. */
+    fun onIntent(intent: Intent) {
+        when (intent.action) {
+            Intent.ACTION_VIEW -> Invite.nameFrom(intent.dataString)?.let { _pendingJoin.value = it }
+            Intent.ACTION_SEND ->
+                setPendingShare(listOfNotNull(IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)))
+            Intent.ACTION_SEND_MULTIPLE -> setPendingShare(
+                IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java).orEmpty().filterNotNull(),
+            )
+        }
+    }
+
+    private fun setPendingShare(uris: List<Uri>) {
+        // Only content: URIs come with a read grant; a file: path could point into this app's own data.
+        val readable = uris.filter { it.scheme == ContentResolver.SCHEME_CONTENT }
+        if (readable.isNotEmpty()) _pendingShare.value = readable
+    }
+
+    fun consumePendingJoin() {
+        _pendingJoin.value = null
+    }
+
+    fun discardPendingShare() {
+        _pendingShare.value = emptyList()
+    }
+
+    /**
+     * Uploads the shared files. The sender's read grant belongs to the activity that received the
+     * intent and lasts until it is finished (it survives rotation), and it covers the whole app,
+     * so [incoming] can read through the application's resolver for as long as this model lives.
+     */
+    fun addPendingShare(hashtagId: String) {
+        val uris = _pendingShare.value
+        discardPendingShare()
+        addFiles(hashtagId, uris)
     }
 
     fun notify(@StringRes res: Int, vararg args: Any) {

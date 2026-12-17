@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tham gia hashtag · Join a hashtag — Hash Cloud</title><link rel="stylesheet" href="style.css">
+<style>
+h1 { overflow-wrap:anywhere; }
+.open { display:block; text-align:center; text-decoration:none; font-weight:700; font-size:17px; color:#fff; background:var(--cobalt); border:2px solid var(--ink); border-radius:16px; padding:15px; box-shadow:0 4px 0 var(--ink); }
+.open:active { transform:translateY(3px); box-shadow:0 1px 0 var(--ink); }
+.name { color:var(--ink); font-weight:700; overflow-wrap:anywhere; }
+[hidden] { display:none; }
+</style></head>
+<body><main>
+<a class="brand" href="index.html">hash<span>cloud</span></a>
+<h1 id="title">Tham gia một hashtag trên Hash Cloud</h1>
+<p id="lead" hidden>Bạn được mời vào hashtag <span class="name"></span> để cùng xem và chia sẻ tệp.<br><em>Join <span class="name"></span> on Hash Cloud to see and share its files.</em></p>
+<p id="invalid" hidden><strong>Liên kết mời không hợp lệ.</strong> Hãy xin lại liên kết, hoặc nhập tên hashtag trong ứng dụng.<br><em>This invite link is not valid. Ask for a new one, or type the hashtag's name in the app.</em></p>
+
+<div class="card" id="card" hidden>
+<a class="open" id="open" href="#">Mở trong ứng dụng · Open in the app</a>
+</div>
+
+<h2>Nút không hoạt động? · Button not working?</h2>
+<ul><li>Mở ứng dụng Hash Cloud trên điện thoại Android.</li><li>Chạm nút <strong>+</strong> → <strong>Tham gia hashtag</strong>.</li><li>Nhập tên <span class="name">hashtag</span> rồi chạm <strong>Tham gia</strong>. Nếu hashtag có mật khẩu, hãy hỏi người mời.</li></ul>
+<p><em>Open the Hash Cloud app on your Android phone → tap <strong>+</strong> → <strong>Join hashtag</strong> → type <span class="name">the hashtag's name</span> and tap <strong>Join</strong>. If the hashtag has a password, ask the person who invited you.</em></p>
+<script>
+// Same rule as the app: letters, digits and underscore, 2 to 30 characters.
+const raw = new URLSearchParams(location.search).get("tag");
+const tag = raw === null ? null : raw.trim().replace(/^#/, "").toLowerCase();
+if (tag !== null && /^[\p{L}\p{N}_]{2,30}$/u.test(tag)) {
+  document.title = "Tham gia #" + tag + " · Join #" + tag + " — Hash Cloud";
+  document.getElementById("title").textContent = "Tham gia #" + tag + " trên Hash Cloud";
+  for (const name of document.querySelectorAll(".name")) name.textContent = "#" + tag;
+  document.getElementById("open").href =
+    "intent://join/" + encodeURIComponent(tag) + "#Intent;scheme=hashcloud;package=dev.realitech.hashcloud;end";
+  document.getElementById("lead").hidden = false;
+  document.getElementById("card").hidden = false;
+} else if (raw !== null) {
+  document.getElementById("invalid").hidden = false;
+}
+</script>
+</main></body></html>
