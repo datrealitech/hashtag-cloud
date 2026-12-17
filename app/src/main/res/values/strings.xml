@@ -140,4 +140,12 @@
     <string name="kind_other">Other</string>
     <string name="no_matching_files">No matching files</string>
     <string name="clear_filters">Clear filters</string>
+    <string name="invite_message">Join #%1$s on Hash Cloud: %2$s</string>
+    <string name="show_qr">Show QR code</string>
+    <string name="qr_description">QR code to join #%1$s</string>
+    <string name="qr_hint">Scan with a phone camera to join this hashtag.</string>
+    <plurals name="add_shared_files">
+        <item quantity="one">Add %d file to…</item>
+        <item quantity="other">Add %d files to…</item>
+    </plurals>
 </resources>

@@ -124,6 +124,7 @@ fun HashtagScreen(hashtag: Hashtag, userId: String, busy: Boolean, actions: Hash
     var menuOpen by remember { mutableStateOf(false) }
     var passwordDialog by rememberSaveable { mutableStateOf(false) }
     var confirmRemove by rememberSaveable { mutableStateOf(false) }
+    var qrDialog by rememberSaveable { mutableStateOf(false) }
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     var reportingId by rememberSaveable { mutableStateOf<String?>(null) }
     var blockingId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -155,6 +156,7 @@ fun HashtagScreen(hashtag: Hashtag, userId: String, busy: Boolean, actions: Hash
                     }
                     item(R.string.members, onClick = actions.onMembers)
                     item(R.string.share_hashtag, onClick = actions.onShareHashtag)
+                    item(R.string.show_qr) { qrDialog = true }
                     item(if (owner) R.string.delete_hashtag else R.string.leave_hashtag, danger = true) {
                         confirmRemove = true
                     }
@@ -217,6 +219,7 @@ fun HashtagScreen(hashtag: Hashtag, userId: String, busy: Boolean, actions: Hash
             onSave = { passwordDialog = false; actions.onSetPassword(it) },
         )
     }
+    if (qrDialog) InviteQrDialog(hashtag.name) { qrDialog = false }
     if (confirmRemove) {
         ConfirmDialog(
             title = stringResource(
