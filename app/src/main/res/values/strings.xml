@@ -101,4 +101,20 @@
     <string name="login_chip_1">#photos</string>
     <string name="login_chip_2">#docs</string>
     <string name="login_chip_3">#team</string>
+    <string name="report">Report</string>
+    <string name="report_title">Report this file</string>
+    <string name="report_body">Tell us what is wrong. We review reports and remove files that break the Terms of Use.</string>
+    <string name="report_illegal">Illegal content</string>
+    <string name="report_sexual">Sexual or child-endangering content</string>
+    <string name="report_hate">Violence, hate or harassment</string>
+    <string name="report_malware">Malware, scam or spam</string>
+    <string name="report_other">Something else</string>
+    <string name="report_sent">Report sent. Thank you.</string>
+    <string name="block">Block</string>
+    <string name="block_uploader">Block %1$s</string>
+    <string name="block_title">Block %1$s?</string>
+    <string name="block_body">You won\'t see files from this person in any hashtag. You can undo this in your profile.</string>
+    <string name="user_blocked">%1$s is blocked</string>
+    <string name="blocked_people">Blocked people</string>
+    <string name="unblock">Unblock</string>
 </resources>

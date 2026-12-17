@@ -3,6 +3,10 @@ package dev.realitech.hashcloud.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,7 +32,9 @@ fun ProfileScreen(
     state: AppState,
     onBack: () -> Unit,
     onSaveName: (String) -> Unit,
-    onPlus: () -> Unit,
+    /** Null while the paid plan is not on sale. */
+    onPlus: (() -> Unit)?,
+    onUnblock: (String) -> Unit,
     onLogout: () -> Unit,
     onDeleteAccount: () -> Unit,
 ) {
@@ -57,12 +63,25 @@ fun ProfileScreen(
                 stringResource(R.string.storage_used, formatSize(state.usedBytes), formatSize(state.quotaBytes)),
                 color = Muted,
             )
-            PillButton(
-                stringResource(if (user.plus) R.string.plus_active else R.string.plus_badge),
-                onPlus,
-                container = Mango,
-                content = Ink,
-            )
+            if (onPlus != null) {
+                PillButton(
+                    stringResource(if (user.plus) R.string.plus_active else R.string.plus_badge),
+                    onPlus,
+                    container = Mango,
+                    content = Ink,
+                )
+            }
+
+            if (state.blocked.isNotEmpty()) {
+                Spacer(Modifier.height(10.dp))
+                Headline(stringResource(R.string.blocked_people), large = false)
+                for (person in state.blocked) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(person.name, Modifier.weight(1f), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        DialogButton(stringResource(R.string.unblock), { onUnblock(person.id) })
+                    }
+                }
+            }
 
             Spacer(Modifier.height(10.dp))
             Headline(stringResource(R.string.user), large = false)

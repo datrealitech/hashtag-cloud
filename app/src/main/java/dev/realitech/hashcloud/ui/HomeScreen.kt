@@ -76,7 +76,8 @@ fun HomeScreen(
     onOpen: (String) -> Unit,
     onSubmit: SubmitHashtag,
     onRemove: (String) -> Unit,
-    onPlus: () -> Unit,
+    /** Null while the paid plan is not on sale; the offer button is then hidden. */
+    onPlus: (() -> Unit)?,
 ) {
     var editing by rememberSaveable { mutableStateOf(false) }
     var dialog by rememberSaveable { mutableStateOf<HomeDialog?>(null) }
@@ -162,7 +163,7 @@ fun HomeScreen(
                     content = Ink,
                     icon = { Icon(Icons.Outlined.Lock, null) },
                 )
-                if (state.user?.plus != true) {
+                if (onPlus != null && state.user?.plus != true) {
                     PillButton(
                         stringResource(R.string.limited_offer),
                         onPlus,
@@ -244,19 +245,6 @@ private fun HashtagChip(hashtag: Hashtag, editing: Boolean, onClick: () -> Unit)
                 color = Muted,
             )
         }
-    }
-}
-
-@Composable
-private fun OptionRow(icon: ImageVector, label: String, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().padding(end = 3.dp, bottom = 3.dp).sticker(CardShape, shadow = Mango).clip(CardShape)
-            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(icon, null, tint = Cobalt)
-        Spacer(Modifier.width(14.dp))
-        Text(label, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Ink)
     }
 }
 

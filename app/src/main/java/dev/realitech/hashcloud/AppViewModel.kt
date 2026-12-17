@@ -11,6 +11,7 @@ import dev.realitech.hashcloud.data.CloudException.Reason
 import dev.realitech.hashcloud.data.CloudFile
 import dev.realitech.hashcloud.data.CloudRepository
 import dev.realitech.hashcloud.data.IncomingFile
+import dev.realitech.hashcloud.data.ReportReason
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -123,6 +124,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun deleteFile(file: CloudFile) = run { repo.deleteFile(file) }
+
+    fun reportFile(file: CloudFile, reason: ReportReason) {
+        viewModelScope.launch { if (io { repo.reportFile(file, reason) } != null) notify(R.string.report_sent) }
+    }
+
+    fun blockUploader(file: CloudFile) {
+        viewModelScope.launch { if (io { repo.blockUploader(file) } != null) notify(R.string.user_blocked, file.uploader) }
+    }
+
+    fun unblock(userId: String) = run { repo.unblock(userId) }
 
     /** Downloads [file] if needed, then hands the local copy to [use] on the main thread. */
     fun withBlob(file: CloudFile, use: (File) -> Unit) {

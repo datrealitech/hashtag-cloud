@@ -6,17 +6,18 @@ plugins {
 
 android {
     namespace = "dev.realitech.hashcloud"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "dev.realitech.hashcloud"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionCode = 1
         versionName = "0.1.0"
-        for (key in listOf("SUPABASE_URL", "SUPABASE_KEY", "GOOGLE_WEB_CLIENT_ID")) {
+        for (key in listOf("SUPABASE_URL", "SUPABASE_KEY", "GOOGLE_WEB_CLIENT_ID", "LEGAL_BASE_URL")) {
             buildConfigField("String", key, "\"${(project.findProperty(key) as String?).orEmpty()}\"")
         }
+        buildConfigField("boolean", "PLUS_ENABLED", (project.findProperty("PLUS_ENABLED") as String?) ?: "false")
     }
 
     buildTypes {

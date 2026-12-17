@@ -99,4 +99,20 @@
     <string name="login_chip_1">#ảnh</string>
     <string name="login_chip_2">#tàiliệu</string>
     <string name="login_chip_3">#nhóm</string>
+    <string name="report">Báo cáo</string>
+    <string name="report_title">Báo cáo tệp này</string>
+    <string name="report_body">Cho chúng tôi biết tệp có vấn đề gì. Chúng tôi xem xét báo cáo và gỡ tệp vi phạm Điều khoản sử dụng.</string>
+    <string name="report_illegal">Nội dung trái pháp luật</string>
+    <string name="report_sexual">Nội dung khiêu dâm hoặc gây hại cho trẻ em</string>
+    <string name="report_hate">Bạo lực, thù ghét hoặc quấy rối</string>
+    <string name="report_malware">Mã độc, lừa đảo hoặc spam</string>
+    <string name="report_other">Lý do khác</string>
+    <string name="report_sent">Đã gửi báo cáo. Cảm ơn bạn.</string>
+    <string name="block">Chặn</string>
+    <string name="block_uploader">Chặn %1$s</string>
+    <string name="block_title">Chặn %1$s?</string>
+    <string name="block_body">Bạn sẽ không còn thấy tệp của người này trong mọi hashtag. Có thể bỏ chặn trong hồ sơ.</string>
+    <string name="user_blocked">Đã chặn %1$s</string>
+    <string name="blocked_people">Người đã chặn</string>
+    <string name="unblock">Bỏ chặn</string>
 </resources>

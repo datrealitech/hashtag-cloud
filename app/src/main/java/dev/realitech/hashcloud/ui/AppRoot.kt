@@ -52,9 +52,9 @@ import dev.realitech.hashcloud.R
 import dev.realitech.hashcloud.data.AppState
 import kotlinx.coroutines.launch
 
-// TODO: point these at the real legal pages before release.
-private const val TERMS_URL = "https://example.com/terms"
-private const val PRIVACY_URL = "https://example.com/privacy"
+// The pages live in docs/ and are served from LEGAL_BASE_URL (see gradle.properties).
+private val TERMS_URL = BuildConfig.LEGAL_BASE_URL.trimEnd('/') + "/terms.html"
+private val PRIVACY_URL = BuildConfig.LEGAL_BASE_URL.trimEnd('/') + "/privacy.html"
 
 // TODO: read the localized price from Play Billing once the subscription product exists.
 private const val PLUS_PRICE = "₫30,000"
@@ -156,6 +156,8 @@ private fun SignedOut(vm: AppViewModel, busy: Boolean) {
 private fun SignedIn(vm: AppViewModel, state: AppState, userId: String, busy: Boolean, nav: NavHostController) {
     val context = LocalContext.current
     val back: () -> Unit = { nav.popBackStack() }
+    // The paid plan stays out of reach until it can actually be bought.
+    val openPlus: (() -> Unit)? = if (BuildConfig.PLUS_ENABLED) ({ nav.navigate("plus") }) else null
 
     NavHost(nav, startDestination = "home") {
         composable("home") {
@@ -167,7 +169,7 @@ private fun SignedIn(vm: AppViewModel, state: AppState, userId: String, busy: Bo
                 onOpen = { nav.navigate("hashtag/$it") },
                 onSubmit = vm::submitHashtag,
                 onRemove = vm::removeHashtag,
-                onPlus = { nav.navigate("plus") },
+                onPlus = openPlus,
             )
         }
         composable("hashtag/{id}") { entry ->
@@ -200,6 +202,8 @@ private fun SignedIn(vm: AppViewModel, state: AppState, userId: String, busy: Bo
                     },
                     onShareFile = { file -> vm.withBlob(file) { context.shareFile(file, it) } },
                     onDeleteFile = vm::deleteFile,
+                    onReportFile = vm::reportFile,
+                    onBlockUploader = vm::blockUploader,
                     onSetPassword = { vm.setPassword(id, it) },
                     onShareHashtag = { context.shareText("#${hashtag.name}") },
                     onRemoveHashtag = { vm.removeHashtag(id) },
@@ -212,7 +216,8 @@ private fun SignedIn(vm: AppViewModel, state: AppState, userId: String, busy: Bo
                 state = state,
                 onBack = back,
                 onSaveName = vm::rename,
-                onPlus = { nav.navigate("plus") },
+                onPlus = openPlus,
+                onUnblock = vm::unblock,
                 onLogout = vm::signOut,
                 onDeleteAccount = vm::deleteAccount,
             )

@@ -5,6 +5,7 @@ import dev.realitech.hashcloud.data.CloudException
 import dev.realitech.hashcloud.data.CloudException.Reason
 import dev.realitech.hashcloud.data.CloudRepository
 import dev.realitech.hashcloud.data.IncomingFile
+import dev.realitech.hashcloud.data.ReportReason
 import dev.realitech.hashcloud.data.SessionStore
 import dev.realitech.hashcloud.data.SupabaseApi
 import org.junit.Assert.assertEquals
@@ -119,6 +120,44 @@ class CloudRepositoryLiveTest {
         assertNull(a.state.value.hashtag(id))
         b.refresh()
         assertEquals(0L, b.state.value.usedBytes)
+    }
+
+    @Test
+    fun `reporting and blocking hide another member's files`() {
+        val a = repo("HASHCLOUD_TEST_EMAIL_A", "Tester A")
+        val b = repo("HASHCLOUD_TEST_EMAIL_B", "Tester B")
+        a.state.value.sharedHashtags.forEach { a.removeHashtag(it.id) }
+        b.state.value.blocked.forEach { b.unblock(it.id) }
+        val id = a.createHashtag("hc_report_${System.currentTimeMillis() % 1_000_000}")
+        try {
+            a.addFiles(id, listOf(bytes("from-a.jpg", 10)))
+            b.joinHashtag(a.state.value.hashtag(id)!!.name, null)
+            b.addFiles(id, listOf(bytes("from-b.jpg", 10)))
+            val theirs = b.state.value.hashtag(id)!!.files.single { it.name == "from-a.jpg" }
+
+            // Reporting twice is fine, and a file outside your hashtags cannot be reported.
+            b.reportFile(theirs, ReportReason.MALWARE)
+            b.reportFile(theirs, ReportReason.OTHER)
+            failsWith(Reason.UNKNOWN) { b.reportFile(theirs.copy(id = "00000000-0000-0000-0000-000000000000"), ReportReason.OTHER) }
+
+            b.blockUploader(theirs)
+            b.blockUploader(theirs)
+            assertEquals(listOf("Tester A"), b.state.value.blocked.map { it.name })
+            assertEquals(listOf("from-b.jpg"), b.state.value.hashtag(id)!!.files.map { it.name })
+            // Blocking is one-sided, and you cannot block yourself.
+            a.refresh()
+            assertEquals(2, a.state.value.hashtag(id)!!.files.size)
+            b.blockUploader(b.state.value.hashtag(id)!!.files.single())
+            assertEquals(1, b.state.value.blocked.size)
+
+            b.unblock(b.state.value.blocked.single().id)
+            assertTrue(b.state.value.blocked.isEmpty())
+            assertEquals(2, b.state.value.hashtag(id)!!.files.size)
+        } finally {
+            b.refresh()
+            b.state.value.hashtag(id)?.files?.filter { it.uploader == "Tester B" }?.forEach { b.deleteFile(it) }
+            a.removeHashtag(id)
+        }
     }
 
     @Test

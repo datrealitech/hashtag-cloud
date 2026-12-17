@@ -36,6 +36,8 @@ data class AppState(
     /** Bytes this user has uploaded, across every hashtag. */
     val usedBytes: Long = 0,
     val quotaBytes: Long = FREE_QUOTA,
+    /** People whose files this user chose to hide. */
+    val blocked: List<BlockedUser> = emptyList(),
 ) {
     /** Hashtags shown on the home list; personal storage has its own entry point. */
     val sharedHashtags: List<Hashtag> get() = hashtags.filterNot { it.personal }
@@ -46,6 +48,13 @@ data class AppState(
     companion object {
         const val FREE_QUOTA = 1L shl 30
     }
+}
+
+data class BlockedUser(val id: String, val name: String)
+
+/** Why a file is being reported; [code] is the value the server stores. */
+enum class ReportReason(val code: String) {
+    ILLEGAL("illegal"), SEXUAL("sexual"), HATE("hate"), MALWARE("malware"), OTHER("other"),
 }
 
 class CloudException(val reason: Reason, cause: Throwable? = null) : Exception(reason.name, cause) {

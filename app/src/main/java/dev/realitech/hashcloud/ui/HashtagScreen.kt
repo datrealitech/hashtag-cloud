@@ -33,7 +33,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.filled.Block
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.LinearProgressIndicator
@@ -71,6 +78,7 @@ import androidx.compose.ui.unit.sp
 import dev.realitech.hashcloud.R
 import dev.realitech.hashcloud.data.CloudFile
 import dev.realitech.hashcloud.data.Hashtag
+import dev.realitech.hashcloud.data.ReportReason
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -87,6 +95,8 @@ class HashtagActions(
     val onOpenFile: (CloudFile) -> Unit,
     val onShareFile: (CloudFile) -> Unit,
     val onDeleteFile: (CloudFile) -> Unit,
+    val onReportFile: (CloudFile, ReportReason) -> Unit,
+    val onBlockUploader: (CloudFile) -> Unit,
     val onSetPassword: (String?) -> Unit,
     val onShareHashtag: () -> Unit,
     /** Deletes the hashtag for its owner, leaves it for anyone else. */
@@ -103,6 +113,8 @@ fun HashtagScreen(hashtag: Hashtag, userId: String, busy: Boolean, actions: Hash
     var passwordDialog by rememberSaveable { mutableStateOf(false) }
     var confirmRemove by rememberSaveable { mutableStateOf(false) }
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
+    var reportingId by rememberSaveable { mutableStateOf<String?>(null) }
+    var blockingId by rememberSaveable { mutableStateOf<String?>(null) }
     val title = if (hashtag.personal) stringResource(R.string.personal_storage) else "#${hashtag.name}"
 
     Column(Modifier.fillMaxSize().background(Color.White)) {
@@ -183,26 +195,66 @@ fun HashtagScreen(hashtag: Hashtag, userId: String, busy: Boolean, actions: Hash
         )
     }
     hashtag.files.firstOrNull { it.id == selectedId }?.let { file ->
+        val mine = file.uploaderId == userId
+        fun pick(action: () -> Unit) { selectedId = null; action() }
         StickerDialog(
             onDismiss = { selectedId = null },
             title = file.name,
-            text = { Text("${formatSize(file.size)} · ${file.uploader}", color = Muted) },
-            confirmButton = {
-                DialogButton(stringResource(R.string.open), { selectedId = null; actions.onOpenFile(file) })
-            },
-            dismissButton = {
-                if (owner || file.uploaderId == userId) {
-                    DialogButton(
-                        stringResource(R.string.delete),
-                        { selectedId = null; actions.onDeleteFile(file) },
-                        color = Danger,
-                    )
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("${formatSize(file.size)} · ${file.uploader}", color = Muted)
+                    OptionRow(Icons.AutoMirrored.Filled.OpenInNew, stringResource(R.string.open)) { pick { actions.onOpenFile(file) } }
+                    OptionRow(Icons.Filled.Share, stringResource(R.string.share)) { pick { actions.onShareFile(file) } }
+                    if (!mine) {
+                        OptionRow(Icons.Filled.Flag, stringResource(R.string.report), Danger, Pink) { pick { reportingId = file.id } }
+                        OptionRow(Icons.Filled.Block, stringResource(R.string.block_uploader, file.uploader), Danger, Pink) {
+                            pick { blockingId = file.id }
+                        }
+                    }
+                    if (owner || mine) {
+                        OptionRow(Icons.Filled.Delete, stringResource(R.string.delete), Danger, Pink) { pick { actions.onDeleteFile(file) } }
+                    }
                 }
-                DialogButton(stringResource(R.string.share), { selectedId = null; actions.onShareFile(file) })
             },
+            confirmButton = { DialogButton(stringResource(R.string.cancel), { selectedId = null }) },
+        )
+    }
+    hashtag.files.firstOrNull { it.id == reportingId }?.let { file ->
+        StickerDialog(
+            onDismiss = { reportingId = null },
+            title = stringResource(R.string.report_title),
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(stringResource(R.string.report_body), color = Muted)
+                    for ((reason, label) in reportReasons) {
+                        OptionRow(Icons.Filled.Flag, stringResource(label), Danger, Pink) {
+                            reportingId = null
+                            actions.onReportFile(file, reason)
+                        }
+                    }
+                }
+            },
+            confirmButton = { DialogButton(stringResource(R.string.cancel), { reportingId = null }) },
+        )
+    }
+    hashtag.files.firstOrNull { it.id == blockingId }?.let { file ->
+        ConfirmDialog(
+            title = stringResource(R.string.block_title, file.uploader),
+            body = stringResource(R.string.block_body),
+            confirm = stringResource(R.string.block),
+            onDismiss = { blockingId = null },
+            onConfirm = { blockingId = null; actions.onBlockUploader(file) },
         )
     }
 }
+
+private val reportReasons = listOf(
+    ReportReason.ILLEGAL to R.string.report_illegal,
+    ReportReason.SEXUAL to R.string.report_sexual,
+    ReportReason.HATE to R.string.report_hate,
+    ReportReason.MALWARE to R.string.report_malware,
+    ReportReason.OTHER to R.string.report_other,
+)
 
 @Composable
 private fun DateLabel(day: LocalDate?) {

@@ -274,3 +274,96 @@ create policy "hashcloud delete" on storage.objects for delete to authenticated
     bucket_id = 'files'
     and (owner_id = (select auth.uid())::text or public.is_owner(public.path_hashtag(name)))
   );
+
+-- ================================================================ moderation
+-- Migration "reports_blocks_deletion_requests".
+
+-- Reports of files, reviewed by the operator in the dashboard. Each row keeps a
+-- snapshot of the file so it stays useful after the file or the reporter is gone.
+create table public.reports (
+  id uuid primary key default gen_random_uuid(),
+  reporter uuid references public.profiles on delete set null,
+  file_id uuid not null,
+  file_name text not null,
+  file_path text not null,
+  hashtag_id uuid not null,
+  hashtag_name text,
+  uploader uuid,
+  uploader_name text not null default '',
+  reason text not null check (reason in ('illegal', 'sexual', 'hate', 'malware', 'other')),
+  note text not null default '' check (char_length(note) <= 500),
+  status text not null default 'open' check (status in ('open', 'removed', 'dismissed')),
+  created_at timestamptz not null default now(),
+  unique (reporter, file_id)
+);
+create index reports_status_idx on public.reports (status, created_at);
+alter table public.reports enable row level security;
+revoke all on public.reports from anon, authenticated;
+
+create function public.report_file(p_file uuid, p_reason text, p_note text default '') returns void
+language plpgsql security definer set search_path = '' as $$
+declare
+  f public.files;
+begin
+  select * into f from public.files where id = p_file;
+  if f.id is null or not public.is_member(f.hashtag_id) then
+    raise exception 'file_not_found';
+  end if;
+  insert into public.reports (reporter, file_id, file_name, file_path, hashtag_id, hashtag_name,
+                              uploader, uploader_name, reason, note)
+  values ((select auth.uid()), f.id, f.name, f.path, f.hashtag_id,
+          (select name from public.hashtags where id = f.hashtag_id),
+          f.uploader, f.uploader_name, p_reason, left(coalesce(p_note, ''), 500))
+  on conflict (reporter, file_id) do nothing;
+end;
+$$;
+
+-- People whose files a user no longer wants to see.
+create table public.user_blocks (
+  blocker uuid not null default auth.uid() references public.profiles on delete cascade,
+  blocked uuid not null references public.profiles on delete cascade,
+  blocked_name text not null default '' check (char_length(blocked_name) <= 40),
+  created_at timestamptz not null default now(),
+  primary key (blocker, blocked),
+  check (blocker <> blocked)
+);
+create index user_blocks_blocked_idx on public.user_blocks (blocked);
+alter table public.user_blocks enable row level security;
+revoke all on public.user_blocks from anon, authenticated;
+grant select, delete on public.user_blocks to authenticated;
+grant insert (blocked, blocked_name) on public.user_blocks to authenticated;
+create policy "read own blocks" on public.user_blocks for select to authenticated
+  using (blocker = (select auth.uid()));
+create policy "block someone" on public.user_blocks for insert to authenticated
+  with check (blocker = (select auth.uid()));
+create policy "unblock someone" on public.user_blocks for delete to authenticated
+  using (blocker = (select auth.uid()));
+
+-- Requests from the public "delete my account" web page, for people who no
+-- longer have the app. The operator verifies and carries them out by hand.
+create table public.deletion_requests (
+  id uuid primary key default gen_random_uuid(),
+  contact text not null check (char_length(contact) between 3 and 200),
+  note text not null default '' check (char_length(note) <= 500),
+  status text not null default 'open' check (status in ('open', 'done', 'rejected')),
+  created_at timestamptz not null default now()
+);
+alter table public.deletion_requests enable row level security;
+revoke all on public.deletion_requests from anon, authenticated;
+
+create function public.request_account_deletion(p_contact text, p_note text default '') returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  -- Cheap flood guard: the page is public and needs no sign-in.
+  if (select count(*) from public.deletion_requests where created_at > now() - interval '1 hour') >= 30 then
+    raise exception 'too_many_requests';
+  end if;
+  insert into public.deletion_requests (contact, note)
+  values (btrim(p_contact), left(coalesce(p_note, ''), 500));
+end;
+$$;
+
+revoke execute on function public.report_file(uuid, text, text),
+  public.request_account_deletion(text, text) from public, anon;
+grant execute on function public.report_file(uuid, text, text) to authenticated;
+grant execute on function public.request_account_deletion(text, text) to anon, authenticated;

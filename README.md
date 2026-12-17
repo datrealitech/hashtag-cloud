@@ -46,8 +46,24 @@ The app cannot sign anyone in until one of these is configured in Supabase
 - **Guest**: turn on "Allow anonymous sign-ins". While `GOOGLE_WEB_CLIENT_ID`
   is blank the Sign in button asks for a name and creates a guest account.
 
+## Store compliance
+
+- **Reporting and blocking**: long-press a file to report it or block its
+  uploader. Reports land in the `reports` table; review them in the Supabase
+  dashboard and delete offending files there. Blocked people are listed in the
+  profile screen.
+- **Legal pages**: `docs/` holds the Terms of Use, Privacy Policy and the
+  account deletion page required by Google Play. They are drafts: fill in the
+  contact email (marked in square brackets) and have them reviewed. Publish the
+  folder (for example with GitHub Pages) and set `LEGAL_BASE_URL` in
+  `gradle.properties` to where it is served.
+- **Account deletion**: in the app under Profile, or through
+  `docs/delete-account.html`, which files a row in `deletion_requests` for the
+  operator to verify and carry out.
+- **Target API**: 36.
+
 ## Not done yet
 
-- **hashcloud+**: the subscribe button only shows a notice; there is no Play
-  Billing. The quota is raised by setting `profiles.plus` in the database.
-- **Terms / Privacy links**: placeholders in `ui/AppRoot.kt`.
+- **hashcloud+**: hidden behind `PLUS_ENABLED=false` in `gradle.properties`
+  until Play Billing exists. The quota is raised by setting `profiles.plus` in
+  the database.

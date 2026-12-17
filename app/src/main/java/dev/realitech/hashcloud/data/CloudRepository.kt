@@ -171,6 +171,27 @@ class CloudRepository(private val api: SupabaseApi, private val cacheDir: File) 
         load()
     }
 
+    fun reportFile(file: CloudFile, reason: ReportReason) = guarded {
+        api.rpc("report_file", JSONObject().put("p_file", file.id).put("p_reason", reason.code))
+        Unit
+    }
+
+    /** Hides every file [file]'s uploader has added, in all hashtags, for this user only. */
+    fun blockUploader(file: CloudFile) = guarded {
+        if (file.uploaderId == api.userId) return@guarded
+        try {
+            api.post("/rest/v1/user_blocks", JSONObject().put("blocked", file.uploaderId).put("blocked_name", file.uploader.take(40)))
+        } catch (e: ApiException) {
+            if (e.code != "23505") throw e // already blocked
+        }
+        load()
+    }
+
+    fun unblock(userId: String) = guarded {
+        api.delete("/rest/v1/user_blocks?blocker=eq.${api.userId}&blocked=eq.$userId")
+        load()
+    }
+
     /** The file's bytes on disk, downloaded on first use. */
     fun blob(file: CloudFile): File = guarded {
         val local = cacheFile(file)
@@ -222,11 +243,20 @@ class CloudRepository(private val api: SupabaseApi, private val cacheDir: File) 
             ),
         )
         val usage = JSONObject(api.rpc("storage_usage"))
+        val blocks = JSONArray(api.get("/rest/v1/user_blocks?select=blocked,blocked_name&order=created_at"))
+        val blocked = (0 until blocks.length()).map {
+            val row = blocks.getJSONObject(it)
+            BlockedUser(row.getString("blocked"), row.getString("blocked_name"))
+        }
+        val hidden = blocked.mapTo(HashSet()) { it.id }
         _state.value = AppState(
             user = User(profile.getString("id"), profile.getString("name"), profile.getBoolean("plus")),
-            hashtags = (0 until rows.length()).map { hashtag(rows.getJSONObject(it)) },
+            hashtags = (0 until rows.length()).map { i ->
+                hashtag(rows.getJSONObject(i)).let { h -> h.copy(files = h.files.filterNot { it.uploaderId in hidden }) }
+            },
             usedBytes = usage.getLong("used"),
             quotaBytes = usage.getLong("quota"),
+            blocked = blocked,
         )
     }
 

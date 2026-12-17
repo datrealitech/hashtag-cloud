@@ -1,0 +1,22 @@
+@import url("https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;700;800&display=swap");
+:root { --ink:#1B1A3A; --wash:#EEF1FF; --cobalt:#2F3BD6; --mango:#FFC93C; --muted:#57577A; --danger:#C42847; --mint:#19B98A; }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--wash); color:var(--ink); font:16px/1.6 "Be Vietnam Pro",system-ui,sans-serif; }
+main { max-width:720px; margin:0 auto; padding:32px 16px 64px; }
+h1 { font-size:clamp(32px,8vw,48px); line-height:1.05; letter-spacing:-.04em; font-weight:800; margin:16px 0 8px; }
+h2 { font-size:22px; font-weight:800; letter-spacing:-.02em; margin:32px 0 8px; }
+p, li { color:var(--muted); } strong { color:var(--ink); }
+a { color:var(--cobalt); font-weight:700; }
+.brand { font-weight:800; font-size:20px; text-decoration:none; color:var(--ink); }
+.brand span { color:var(--cobalt); }
+.card { background:#fff; border:2px solid var(--ink); border-radius:12px; box-shadow:4px 4px 0 var(--ink); padding:20px; margin:20px 0; }
+.note { border-style:dashed; box-shadow:none; }
+nav a { margin-right:16px; }
+label { display:block; font-weight:700; margin:14px 0 6px; }
+input, textarea { width:100%; font:inherit; font-weight:500; color:var(--ink); padding:14px 16px; border:3px solid var(--ink); border-radius:16px; box-shadow:4px 4px 0 var(--cobalt); outline:none; }
+input:focus, textarea:focus { box-shadow:4px 4px 0 var(--mango); }
+button { margin-top:20px; width:100%; font:inherit; font-weight:700; font-size:17px; color:#fff; background:var(--cobalt); border:2px solid var(--ink); border-radius:16px; padding:15px; box-shadow:0 4px 0 var(--ink); cursor:pointer; }
+button:active { transform:translateY(3px); box-shadow:0 1px 0 var(--ink); }
+button:disabled { background:#DCDFF0; color:var(--muted); box-shadow:none; cursor:default; }
+#status { font-weight:700; margin-top:16px; } #status.ok { color:var(--mint); } #status.err { color:var(--danger); }
+hr { border:0; border-top:2px solid var(--ink); margin:40px 0; }

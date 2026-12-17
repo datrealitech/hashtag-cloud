@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Xóa tài khoản · Delete your account — Hash Cloud</title><link rel="stylesheet" href="style.css"></head>
+<body><main>
+<a class="brand" href="index.html">hash<span>cloud</span></a>
+<h1>Xóa tài khoản Hash Cloud</h1>
+<p><strong>Nhanh nhất:</strong> mở ứng dụng → chạm vào tên của bạn → <strong>Xóa tài khoản</strong>. Tài khoản và dữ liệu bị xóa ngay.</p>
+<p>Nếu bạn không còn ứng dụng, gửi yêu cầu bên dưới. Chúng tôi sẽ xác minh qua email rồi xóa tài khoản. Tài khoản khách (không đăng nhập bằng Google) không gắn với email nên chỉ xóa được trong ứng dụng.</p>
+<h2>Dữ liệu bị xóa</h2>
+<ul><li>Hồ sơ và thông tin đăng nhập của bạn.</li><li>Các hashtag bạn sở hữu và mọi tệp trong đó.</li><li>Các tệp bạn đã tải lên hashtag của người khác, và Kho cá nhân của bạn.</li></ul>
+<p>Các báo cáo vi phạm liên quan có thể được giữ lại để xử lý.</p>
+
+<p><em>Delete your Hash Cloud account. Fastest: open the app → tap your name → <strong>Delete account</strong>; your account and data are erased immediately. If you no longer have the app, send the request below and we will verify it by email, then delete the account. Guest accounts have no email and can only be deleted in the app. Deleted: your profile and sign-in details, the hashtags you own with all their files, the files you uploaded to other people's hashtags, and your Personal Storage. Related abuse reports may be kept.</em></p>
+
+<div class="card">
+<form id="form">
+<label for="contact">Email của tài khoản · Account email</label>
+<input id="contact" type="email" required maxlength="200" autocomplete="email">
+<label for="note">Ghi chú (không bắt buộc) · Note (optional)</label>
+<textarea id="note" rows="3" maxlength="500"></textarea>
+<button id="send" type="submit">Gửi yêu cầu xóa · Request deletion</button>
+<p id="status" role="status"></p>
+</form>
+</div>
+<script>
+const API = "https://omrspmfuyhjsvstvzawh.supabase.co/rest/v1/rpc/request_account_deletion";
+const KEY = "sb_publishable_n6pMk9OANUkaj2pxpMXlxQ_laRoZUmw";
+const form = document.getElementById("form"), status = document.getElementById("status"), send = document.getElementById("send");
+form.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  send.disabled = true; status.className = ""; status.textContent = "…";
+  try {
+    const response = await fetch(API, {
+      method: "POST",
+      headers: { apikey: KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({ p_contact: document.getElementById("contact").value, p_note: document.getElementById("note").value }),
+    });
+    if (!response.ok) throw new Error(response.status);
+    form.reset(); status.className = "ok";
+    status.textContent = "Đã nhận yêu cầu. Chúng tôi sẽ liên hệ qua email để xác minh. · Request received. We will email you to verify it.";
+  } catch (error) {
+    status.className = "err"; send.disabled = false;
+    status.textContent = "Chưa gửi được, vui lòng thử lại sau. · Could not send, please try again later.";
+    return;
+  }
+  send.disabled = false;
+});
+</script>
+</main></body></html>

@@ -324,6 +324,20 @@ fun StickerField(
     }
 }
 
+/** A tappable outlined row for a list of choices inside a dialog. */
+@Composable
+fun OptionRow(icon: ImageVector, label: String, tint: Color = Cobalt, shadow: Color = Mango, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(end = 3.dp, bottom = 3.dp).sticker(CardShape, shadow = shadow).clip(CardShape)
+            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, tint = tint)
+        Box(Modifier.width(14.dp))
+        Text(label, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Ink)
+    }
+}
+
 @Composable
 fun ConfirmDialog(title: String, body: String?, confirm: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
     StickerDialog(
