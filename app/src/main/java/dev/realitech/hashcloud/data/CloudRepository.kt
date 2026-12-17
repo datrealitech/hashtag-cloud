@@ -192,6 +192,26 @@ class CloudRepository(private val api: SupabaseApi, private val cacheDir: File) 
         load()
     }
 
+    /** Owner first, then by join date. Empty when this user is not in the hashtag. */
+    fun members(hashtagId: String): List<Member> = guarded {
+        val rows = JSONArray(api.rpc("hashtag_member_list", JSONObject().put("p_hashtag", hashtagId)))
+        (0 until rows.length()).map {
+            val row = rows.getJSONObject(it)
+            Member(
+                id = row.getString("user_id"),
+                name = row.getString("name"),
+                joinedAt = OffsetDateTime.parse(row.getString("joined_at")).toInstant().toEpochMilli(),
+                owner = row.getBoolean("is_owner"),
+            )
+        }
+    }
+
+    /** Owner only. The removed person's files stay in the hashtag. */
+    fun removeMember(hashtagId: String, userId: String) = guarded {
+        api.rpc("remove_hashtag_member", JSONObject().put("p_hashtag", hashtagId).put("p_user", userId))
+        Unit
+    }
+
     /** The file's bytes on disk, downloaded on first use. */
     fun blob(file: CloudFile): File = guarded {
         val local = cacheFile(file)

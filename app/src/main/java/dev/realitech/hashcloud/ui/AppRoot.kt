@@ -30,6 +30,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -50,6 +51,7 @@ import dev.realitech.hashcloud.AppViewModel
 import dev.realitech.hashcloud.BuildConfig
 import dev.realitech.hashcloud.R
 import dev.realitech.hashcloud.data.AppState
+import dev.realitech.hashcloud.data.Member
 import kotlinx.coroutines.launch
 
 // The pages live in docs/ and are served from LEGAL_BASE_URL (see gradle.properties).
@@ -206,9 +208,38 @@ private fun SignedIn(vm: AppViewModel, state: AppState, userId: String, busy: Bo
                     onBlockUploader = vm::blockUploader,
                     onSetPassword = { vm.setPassword(id, it) },
                     onShareHashtag = { context.shareText("#${hashtag.name}") },
+                    onMembers = { nav.navigate("hashtag/$id/members") },
                     onRemoveHashtag = { vm.removeHashtag(id) },
                     thumbnail = vm::thumbnailBlob,
                 ),
+            )
+        }
+        composable("hashtag/{id}/members") { entry ->
+            val id = entry.arguments?.getString("id").orEmpty()
+            val hashtag = state.hashtag(id)
+            if (hashtag == null) {
+                // Deleted by its owner, or this user was removed, while the list was open.
+                LaunchedEffect(Unit) { nav.popBackStack("home", inclusive = false) }
+                return@composable
+            }
+            var members by remember { mutableStateOf<List<Member>?>(null) }
+            var loadFailed by remember { mutableStateOf(false) }
+            // Bumped to fetch the list again.
+            var reload by remember { mutableIntStateOf(0) }
+            LaunchedEffect(id, reload) {
+                val loaded = vm.members(id)
+                loadFailed = loaded == null
+                if (loaded != null) members = loaded
+            }
+            MembersScreen(
+                hashtag = hashtag,
+                userId = userId,
+                members = members,
+                loadFailed = loadFailed,
+                busy = busy,
+                onBack = back,
+                onRetry = { loadFailed = false; reload++ },
+                onRemove = { member -> vm.removeMember(id, member) { reload++ } },
             )
         }
         composable("profile") {

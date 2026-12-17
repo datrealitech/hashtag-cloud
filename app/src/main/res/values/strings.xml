@@ -117,4 +117,13 @@
     <string name="user_blocked">%1$s is blocked</string>
     <string name="blocked_people">Blocked people</string>
     <string name="unblock">Unblock</string>
+    <string name="members">Members</string>
+    <string name="member_owner">Owner</string>
+    <string name="member_you">%1$s (you)</string>
+    <string name="member_joined">Joined %1$s</string>
+    <string name="members_load_failed">Couldn\'t load the members.</string>
+    <string name="remove_member">Remove</string>
+    <string name="remove_member_title">Remove %1$s?</string>
+    <string name="remove_member_body">Their files stay in the hashtag. Set or change the password to keep them from joining again.</string>
+    <string name="member_removed">%1$s was removed</string>
 </resources>

@@ -99,6 +99,7 @@ class HashtagActions(
     val onBlockUploader: (CloudFile) -> Unit,
     val onSetPassword: (String?) -> Unit,
     val onShareHashtag: () -> Unit,
+    val onMembers: () -> Unit,
     /** Deletes the hashtag for its owner, leaves it for anyone else. */
     val onRemoveHashtag: () -> Unit,
     /** Local copy of a file for its thumbnail, or null when unavailable. */
@@ -141,6 +142,7 @@ fun HashtagScreen(hashtag: Hashtag, userId: String, busy: Boolean, actions: Hash
                         }
                         if (hashtag.hasPassword) item(R.string.remove_password) { actions.onSetPassword(null) }
                     }
+                    item(R.string.members, onClick = actions.onMembers)
                     item(R.string.share_hashtag, onClick = actions.onShareHashtag)
                     item(if (owner) R.string.delete_hashtag else R.string.leave_hashtag, danger = true) {
                         confirmRemove = true

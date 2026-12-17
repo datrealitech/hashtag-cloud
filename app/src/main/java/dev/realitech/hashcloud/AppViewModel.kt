@@ -11,6 +11,7 @@ import dev.realitech.hashcloud.data.CloudException.Reason
 import dev.realitech.hashcloud.data.CloudFile
 import dev.realitech.hashcloud.data.CloudRepository
 import dev.realitech.hashcloud.data.IncomingFile
+import dev.realitech.hashcloud.data.Member
 import dev.realitech.hashcloud.data.ReportReason
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
@@ -134,6 +135,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun unblock(userId: String) = run { repo.unblock(userId) }
+
+    /** A hashtag's members, or null when they can't be loaded (already reported as a message). */
+    suspend fun members(hashtagId: String): List<Member>? = io { repo.members(hashtagId) }
+
+    /** [onDone] runs after a successful removal, so the caller can reload its list. */
+    fun removeMember(hashtagId: String, member: Member, onDone: () -> Unit) {
+        viewModelScope.launch {
+            if (io { repo.removeMember(hashtagId, member.id) } != null) {
+                notify(R.string.member_removed, member.name)
+                onDone()
+            }
+        }
+    }
 
     /** Downloads [file] if needed, then hands the local copy to [use] on the main thread. */
     fun withBlob(file: CloudFile, use: (File) -> Unit) {

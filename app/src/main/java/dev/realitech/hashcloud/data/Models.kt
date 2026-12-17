@@ -52,6 +52,9 @@ data class AppState(
 
 data class BlockedUser(val id: String, val name: String)
 
+/** Someone in a hashtag; [owner] marks the person who created it. */
+data class Member(val id: String, val name: String, val joinedAt: Long, val owner: Boolean)
+
 /** Why a file is being reported; [code] is the value the server stores. */
 enum class ReportReason(val code: String) {
     ILLEGAL("illegal"), SEXUAL("sexual"), HATE("hate"), MALWARE("malware"), OTHER("other"),

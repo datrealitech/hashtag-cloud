@@ -115,4 +115,13 @@
     <string name="user_blocked">Đã chặn %1$s</string>
     <string name="blocked_people">Người đã chặn</string>
     <string name="unblock">Bỏ chặn</string>
+    <string name="members">Thành viên</string>
+    <string name="member_owner">Chủ hashtag</string>
+    <string name="member_you">%1$s (bạn)</string>
+    <string name="member_joined">Tham gia %1$s</string>
+    <string name="members_load_failed">Không tải được danh sách thành viên.</string>
+    <string name="remove_member">Xóa</string>
+    <string name="remove_member_title">Xóa %1$s khỏi hashtag?</string>
+    <string name="remove_member_body">Tệp của người này vẫn ở lại trong hashtag. Hãy đặt hoặc đổi mật khẩu để họ không tham gia lại được.</string>
+    <string name="member_removed">Đã xóa %1$s khỏi hashtag</string>
 </resources>
