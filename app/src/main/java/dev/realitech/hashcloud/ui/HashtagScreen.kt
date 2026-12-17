@@ -19,6 +19,7 @@ import androidx.compose.material3.ripple
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -26,7 +27,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -34,6 +37,8 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.automirrored.filled.Sort
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Flag
@@ -43,6 +48,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -64,6 +70,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -77,8 +84,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.realitech.hashcloud.R
 import dev.realitech.hashcloud.data.CloudFile
+import dev.realitech.hashcloud.data.FileKind
+import dev.realitech.hashcloud.data.FileSort
 import dev.realitech.hashcloud.data.Hashtag
 import dev.realitech.hashcloud.data.ReportReason
+import dev.realitech.hashcloud.data.filterFiles
+import dev.realitech.hashcloud.data.kindsIn
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -150,7 +161,16 @@ fun HashtagScreen(hashtag: Hashtag, userId: String, busy: Boolean, actions: Hash
         }
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Mint, trackColor = Wash)
 
-        val files = remember(hashtag.files) { hashtag.files.sortedByDescending { it.addedAt } }
+        var query by rememberSaveable(hashtag.id) { mutableStateOf("") }
+        var pickedKind by rememberSaveable(hashtag.id) { mutableStateOf<FileKind?>(null) }
+        var sort by rememberSaveable(hashtag.id) { mutableStateOf(FileSort.NEWEST) }
+        val kinds = remember(hashtag.files) { kindsIn(hashtag.files) }
+        // A kind whose last file was just deleted has no chip left to turn it off.
+        val kind = pickedKind?.takeIf { it in kinds }
+        val filtering = query.isNotBlank() || kind != null
+        // Small hashtags stay clean, but controls in use never vanish under the user.
+        val showControls = hashtag.files.size >= FILTER_THRESHOLD || filtering || sort != FileSort.NEWEST
+        val files = remember(hashtag.files, query, kind, sort) { filterFiles(hashtag.files, query, kind, sort) }
         val zone = remember { ZoneId.systemDefault() }
         val days = remember(files) { files.map { Instant.ofEpochMilli(it.addedAt).atZone(zone).toLocalDate() } }
         PullToRefreshBox(isRefreshing = false, onRefresh = actions.onRefresh, Modifier.fillMaxSize()) {
@@ -161,6 +181,11 @@ fun HashtagScreen(hashtag: Hashtag, userId: String, busy: Boolean, actions: Hash
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
+                if (showControls) {
+                    item(key = "controls", span = { GridItemSpan(maxLineSpan) }) {
+                        FileControls(query, { query = it }, kinds, kind, { pickedKind = it }, sort, { sort = it })
+                    }
+                }
                 item(key = "add") {
                     Column {
                         DateLabel(null)
@@ -169,8 +194,16 @@ fun HashtagScreen(hashtag: Hashtag, userId: String, busy: Boolean, actions: Hash
                 }
                 itemsIndexed(files, key = { _, file -> file.id }) { index, file ->
                     // The date sits above the first file of each day, like a running header.
-                    val day = days[index].takeIf { index == 0 || days[index - 1] != it }
+                    val day = days[index].takeIf { sort.byDate && (index == 0 || days[index - 1] != it) }
                     FileTile(file, day, actions.thumbnail, { actions.onOpenFile(file) }, { selectedId = file.id })
+                }
+                if (files.isEmpty() && filtering) {
+                    item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
+                        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(stringResource(R.string.no_matching_files), color = Muted, fontWeight = FontWeight.Medium)
+                            DialogButton(stringResource(R.string.clear_filters), { query = ""; pickedKind = null })
+                        }
+                    }
                 }
             }
         }
@@ -255,6 +288,85 @@ private val reportReasons = listOf(
     ReportReason.MALWARE to R.string.report_malware,
     ReportReason.OTHER to R.string.report_other,
 )
+
+/** Below this many files a hashtag fits on one screen and needs no search. */
+private const val FILTER_THRESHOLD = 6
+
+private val kindLabels = listOf(
+    FileKind.IMAGE to R.string.kind_images,
+    FileKind.VIDEO to R.string.kind_videos,
+    FileKind.AUDIO to R.string.kind_audio,
+    FileKind.DOCUMENT to R.string.kind_documents,
+    FileKind.OTHER to R.string.kind_other,
+)
+
+private val sortLabels = listOf(
+    FileSort.NEWEST to R.string.sort_newest,
+    FileSort.OLDEST to R.string.sort_oldest,
+    FileSort.NAME to R.string.sort_name,
+    FileSort.LARGEST to R.string.sort_largest,
+)
+
+/** Search field with the sort menu beside it, and a chip per file kind when there is a choice. */
+@Composable
+private fun FileControls(
+    query: String,
+    onQuery: (String) -> Unit,
+    kinds: List<FileKind>,
+    kind: FileKind?,
+    onKind: (FileKind?) -> Unit,
+    sort: FileSort,
+    onSort: (FileSort) -> Unit,
+) {
+    val focus = LocalFocusManager.current
+    var sortOpen by remember { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            StickerField(
+                query,
+                onQuery,
+                stringResource(R.string.search_files),
+                Modifier.weight(1f),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
+            )
+            // The field reserves 5dp under itself for its shadow; match it to stay level.
+            Box(Modifier.padding(bottom = 5.dp)) {
+                RoundIconButton(Icons.AutoMirrored.Filled.Sort, stringResource(R.string.sort), { sortOpen = true })
+                DropdownMenu(
+                    sortOpen,
+                    { sortOpen = false },
+                    shape = CardShape,
+                    containerColor = Color.White,
+                    border = BorderStroke(2.dp, Ink),
+                ) {
+                    for ((option, label) in sortLabels) {
+                        val picked = option == sort
+                        DropdownMenuItem(
+                            text = {
+                                Text(stringResource(label), fontWeight = FontWeight.Bold, color = if (picked) Cobalt else Ink)
+                            },
+                            onClick = { sortOpen = false; onSort(option) },
+                            trailingIcon = if (picked) ({ Icon(Icons.Filled.Check, null, tint = Cobalt) }) else null,
+                        )
+                    }
+                }
+            }
+        }
+        if (kinds.size > 1) {
+            // Chips carry their own shadow padding, so the scroll container does not clip it.
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                StickerChip(stringResource(R.string.kind_all), kind == null) { onKind(null) }
+                for ((index, entry) in kindLabels.filter { it.first in kinds }.withIndex()) {
+                    val (option, label) = entry
+                    StickerChip(stringResource(label), kind == option, StickerShadows[index % StickerShadows.size]) {
+                        onKind(option)
+                    }
+                }
+            }
+        }
+    }
+}
 
 @Composable
 private fun DateLabel(day: LocalDate?) {

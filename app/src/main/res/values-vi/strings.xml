@@ -115,4 +115,18 @@
     <string name="user_blocked">Đã chặn %1$s</string>
     <string name="blocked_people">Người đã chặn</string>
     <string name="unblock">Bỏ chặn</string>
+    <string name="search_files">Tìm tệp</string>
+    <string name="sort">Sắp xếp</string>
+    <string name="sort_newest">Mới nhất</string>
+    <string name="sort_oldest">Cũ nhất</string>
+    <string name="sort_name">Theo tên</string>
+    <string name="sort_largest">Lớn nhất</string>
+    <string name="kind_all">Tất cả</string>
+    <string name="kind_images">Ảnh</string>
+    <string name="kind_videos">Video</string>
+    <string name="kind_audio">Âm thanh</string>
+    <string name="kind_documents">Tài liệu</string>
+    <string name="kind_other">Khác</string>
+    <string name="no_matching_files">Không có tệp nào phù hợp</string>
+    <string name="clear_filters">Bỏ lọc</string>
 </resources>

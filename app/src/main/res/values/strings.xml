@@ -117,4 +117,18 @@
     <string name="user_blocked">%1$s is blocked</string>
     <string name="blocked_people">Blocked people</string>
     <string name="unblock">Unblock</string>
+    <string name="search_files">Search files</string>
+    <string name="sort">Sort</string>
+    <string name="sort_newest">Newest</string>
+    <string name="sort_oldest">Oldest</string>
+    <string name="sort_name">Name</string>
+    <string name="sort_largest">Largest</string>
+    <string name="kind_all">All</string>
+    <string name="kind_images">Images</string>
+    <string name="kind_videos">Videos</string>
+    <string name="kind_audio">Audio</string>
+    <string name="kind_documents">Documents</string>
+    <string name="kind_other">Other</string>
+    <string name="no_matching_files">No matching files</string>
+    <string name="clear_filters">Clear filters</string>
 </resources>
