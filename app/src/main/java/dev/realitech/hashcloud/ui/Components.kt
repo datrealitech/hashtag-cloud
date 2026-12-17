@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -346,6 +347,23 @@ fun ConfirmDialog(title: String, body: String?, confirm: String, onDismiss: () -
         text = body?.let { { Text(it, color = Muted) } },
         confirmButton = { DialogButton(confirm, onConfirm, color = Danger) },
         dismissButton = { DialogButton(stringResource(R.string.cancel), onDismiss) },
+    )
+}
+
+/** Pill for a row of choices: outlined while idle, solid ink once picked. */
+@Composable
+fun StickerChip(label: String, selected: Boolean, shadow: Color = Mango, onClick: () -> Unit) {
+    Text(
+        label,
+        Modifier.padding(end = 2.dp, bottom = 2.dp)
+            .sticker(CircleShape, fill = if (selected) Ink else Color.White, shadow = shadow, offset = 2.dp)
+            .clip(CircleShape)
+            .selectable(selected, role = Role.RadioButton, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 9.dp),
+        color = if (selected) Color.White else Ink,
+        fontSize = 14.sp,
+        fontWeight = FontWeight.Bold,
+        maxLines = 1,
     )
 }
 
