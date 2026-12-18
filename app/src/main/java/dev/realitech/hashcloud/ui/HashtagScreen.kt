@@ -70,7 +70,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -323,7 +323,9 @@ private fun FileControls(
     sort: FileSort,
     onSort: (FileSort) -> Unit,
 ) {
-    val focus = LocalFocusManager.current
+    // Hide the keyboard but keep focus in the field: clearing focus lets a hardware Enter key-up
+    // land on the top bar's back button and leave the screen.
+    val keyboard = LocalSoftwareKeyboardController.current
     var sortOpen by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -333,7 +335,7 @@ private fun FileControls(
                 stringResource(R.string.search_files),
                 Modifier.weight(1f),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
+                keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
             )
             // The field reserves 5dp under itself for its shadow; match it to stay level.
             Box(Modifier.padding(bottom = 5.dp)) {
