@@ -133,7 +133,7 @@ class CloudRepository(private val api: SupabaseApi, private val cacheDir: File) 
         for (file in incoming) {
             val id = UUID.randomUUID().toString()
             val key = "$hashtagId/$id"
-            val name = file.name.replace(Regex("[/\\\\\\u0000]"), "_").take(255).ifBlank { "file" }
+            val name = localFileName(file.name).take(255).ifBlank { "file" }
             val local = File(File(File(blobs, hashtagId), id), name)
             var uploaded = false
             try {
@@ -212,12 +212,12 @@ class CloudRepository(private val api: SupabaseApi, private val cacheDir: File) 
         Unit
     }
 
-    /** The file's bytes on disk, downloaded on first use. */
-    fun blob(file: CloudFile): File = guarded {
+    /** The file's bytes on disk, downloaded on first use. [onProgress] gets the bytes received so far. */
+    fun blob(file: CloudFile, onProgress: (Long) -> Unit = {}): File = guarded {
         val local = cacheFile(file)
         // A thumbnail and "open" may ask for the same file at once; download it only once.
         synchronized(downloads.computeIfAbsent(file.path) { Any() }) {
-            if (!local.exists() || local.length() != file.size) api.download(BUCKET, file.path, local)
+            if (!local.exists() || local.length() != file.size) api.download(BUCKET, file.path, local, onProgress)
         }
         local
     }
@@ -226,7 +226,7 @@ class CloudRepository(private val api: SupabaseApi, private val cacheDir: File) 
 
     private val blobs get() = File(cacheDir, "blobs")
 
-    private fun cacheFile(file: CloudFile) = File(File(blobs, file.path), file.name)
+    private fun cacheFile(file: CloudFile) = File(File(blobs, file.path), localFileName(file.name))
 
     /** Copies into [target]; false when the source is larger than [limit]. */
     private fun copyLimited(file: IncomingFile, target: File, limit: Long): Boolean {
@@ -334,3 +334,7 @@ class CloudRepository(private val api: SupabaseApi, private val cacheDir: File) 
             raw.trim().removePrefix("#").lowercase().takeIf { NAME.matches(it) }
     }
 }
+
+/** [name] made safe to use on disk. Names from the server may hold "../", as only this app cleans them on upload. */
+fun localFileName(name: String): String =
+    name.replace(Regex("[/\\\\\\u0000]"), "_").let { if (it == "." || it == "..") "file" else it }

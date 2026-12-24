@@ -75,13 +75,25 @@ class SupabaseApi(
         }
     }
 
-    fun download(bucket: String, key: String, target: File) {
+    fun download(bucket: String, key: String, target: File, onProgress: (Long) -> Unit = {}) {
         val connection = open("GET", "/storage/v1/object/authenticated/$bucket/$key", auth = true)
         try {
             if (connection.responseCode !in 200..299) finish(connection)
             target.parentFile?.mkdirs()
             val partial = File(target.path + ".part")
-            connection.inputStream.use { input -> partial.outputStream().use { input.copyTo(it, 64 * 1024) } }
+            connection.inputStream.use { input ->
+                partial.outputStream().use { output ->
+                    val buffer = ByteArray(64 * 1024)
+                    var total = 0L
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read < 0) break
+                        output.write(buffer, 0, read)
+                        total += read
+                        onProgress(total)
+                    }
+                }
+            }
             if (!partial.renameTo(target)) throw IOException("Could not store ${target.name}")
         } finally {
             connection.disconnect()

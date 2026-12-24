@@ -148,4 +148,13 @@
         <item quantity="one">Add %d file to…</item>
         <item quantity="other">Add %d files to…</item>
     </plurals>
+    <string name="open_in_another_app">Open in another app</string>
+    <string name="preview_download_failed">Couldn\'t download this file. Check your connection and try again.</string>
+    <string name="preview_unreadable">This file can\'t be shown here. It may be damaged or in an unsupported format.</string>
+    <string name="preview_text_cut">Showing only the first %1$d KB</string>
+    <string name="pdf_page">Page %1$d of %2$d</string>
+    <string name="pdf_page_failed">This page can\'t be shown</string>
+    <string name="play">Play</string>
+    <string name="pause">Pause</string>
+    <string name="playback_position">Playback position</string>
 </resources>

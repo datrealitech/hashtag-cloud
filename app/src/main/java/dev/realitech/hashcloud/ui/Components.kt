@@ -173,7 +173,7 @@ fun RoundIconButton(icon: ImageVector, label: String, onClick: () -> Unit, modif
 }
 
 @Composable
-fun TopBar(title: String, onBack: () -> Unit, actions: @Composable () -> Unit = {}) {
+fun TopBar(title: String, onBack: () -> Unit, actionsWidth: Dp = 60.dp, actions: @Composable () -> Unit = {}) {
     Box(Modifier.fillMaxWidth().background(Wash).height(68.dp).padding(horizontal = 16.dp)) {
         RoundIconButton(
             Icons.AutoMirrored.Filled.ArrowBack,
@@ -183,7 +183,7 @@ fun TopBar(title: String, onBack: () -> Unit, actions: @Composable () -> Unit = 
         )
         Text(
             title,
-            Modifier.align(Alignment.Center).padding(horizontal = 60.dp),
+            Modifier.align(Alignment.Center).padding(start = 60.dp, end = actionsWidth),
             fontSize = 21.sp,
             fontWeight = FontWeight.ExtraBold,
             letterSpacing = (-0.02).em,

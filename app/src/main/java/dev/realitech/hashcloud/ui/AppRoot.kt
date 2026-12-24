@@ -52,7 +52,9 @@ import dev.realitech.hashcloud.BuildConfig
 import dev.realitech.hashcloud.Invite
 import dev.realitech.hashcloud.R
 import dev.realitech.hashcloud.data.AppState
+import dev.realitech.hashcloud.data.CloudFile
 import dev.realitech.hashcloud.data.Member
+import dev.realitech.hashcloud.data.preview
 import kotlinx.coroutines.launch
 
 // The pages live in docs/ and are served from LEGAL_BASE_URL (see gradle.properties).
@@ -165,6 +167,11 @@ private fun SignedIn(vm: AppViewModel, state: AppState, userId: String, busy: Bo
     val shared by vm.pendingShare.collectAsStateWithLifecycle()
     val joined = invite?.let { name -> state.sharedHashtags.firstOrNull { it.name == name } }
 
+    val openExternally: (CloudFile) -> Unit = { file ->
+        vm.withBlob(file) { if (!context.openFile(file, it)) vm.notify(R.string.no_app_to_open) }
+    }
+    val shareFile: (CloudFile) -> Unit = { file -> vm.withBlob(file) { context.shareFile(file, it) } }
+
     NavHost(nav, startDestination = "home") {
         composable("home") {
             HomeScreen(
@@ -206,9 +213,11 @@ private fun SignedIn(vm: AppViewModel, state: AppState, userId: String, busy: Bo
                         }
                     },
                     onOpenFile = { file ->
-                        vm.withBlob(file) { if (!context.openFile(file, it)) vm.notify(R.string.no_app_to_open) }
+                        if (file.preview == null) openExternally(file)
+                        // Single top: a quick double tap must not open it twice.
+                        else nav.navigate("hashtag/$id/files/${file.id}") { launchSingleTop = true }
                     },
-                    onShareFile = { file -> vm.withBlob(file) { context.shareFile(file, it) } },
+                    onShareFile = shareFile,
                     onDeleteFile = vm::deleteFile,
                     onReportFile = vm::reportFile,
                     onBlockUploader = vm::blockUploader,
@@ -221,6 +230,25 @@ private fun SignedIn(vm: AppViewModel, state: AppState, userId: String, busy: Bo
                     onRemoveHashtag = { vm.removeHashtag(id) },
                     thumbnail = vm::thumbnailBlob,
                 ),
+            )
+        }
+        composable("hashtag/{id}/files/{file}") { entry ->
+            val hashtag = state.hashtag(entry.arguments?.getString("id").orEmpty())
+            // Looked up in the live state, which leaves out files of blocked uploaders.
+            val file = hashtag?.files?.firstOrNull { it.id == entry.arguments?.getString("file") }
+            val type = file?.preview
+            if (file == null || type == null) {
+                // Deleted or hidden while open. By route, so a pop already under way is not doubled.
+                LaunchedEffect(Unit) { nav.popBackStack("hashtag/{id}/files/{file}", inclusive = true) }
+                return@composable
+            }
+            PreviewScreen(
+                file = file,
+                type = type,
+                download = { onProgress -> vm.previewBlob(file, onProgress) },
+                onBack = back,
+                onShare = { shareFile(file) },
+                onOpenExternally = { openExternally(file) },
             )
         }
         composable("hashtag/{id}/members") { entry ->

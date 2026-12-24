@@ -207,6 +207,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (file.size > MAX_THUMBNAIL_SOURCE) null
         else withContext(Dispatchers.IO) { runCatching { repo.blob(file) }.getOrNull() }
 
+    /** Local copy for the preview screen, or null when the download fails; that screen shows the error itself. */
+    suspend fun previewBlob(file: CloudFile, onProgress: (Long) -> Unit): File? = withContext(Dispatchers.IO) {
+        runCatching { repo.blob(file, onProgress) }.getOrNull()
+            // The failure may have been an expired session.
+            .also { _hasSession.value = repo.hasSession }
+    }
+
     private fun incoming(uri: Uri): IncomingFile {
         val resolver = getApplication<Application>().contentResolver
         val name = runCatching {

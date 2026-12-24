@@ -145,4 +145,13 @@
     <plurals name="add_shared_files">
         <item quantity="other">Thêm %d tệp vào…</item>
     </plurals>
+    <string name="open_in_another_app">Mở bằng ứng dụng khác</string>
+    <string name="preview_download_failed">Không tải được tệp này. Hãy kiểm tra kết nối mạng rồi thử lại.</string>
+    <string name="preview_unreadable">Không thể hiển thị tệp này. Tệp có thể bị hỏng hoặc có định dạng chưa được hỗ trợ.</string>
+    <string name="preview_text_cut">Chỉ hiển thị %1$d KB đầu tiên</string>
+    <string name="pdf_page">Trang %1$d/%2$d</string>
+    <string name="pdf_page_failed">Không thể hiển thị trang này</string>
+    <string name="play">Phát</string>
+    <string name="pause">Tạm dừng</string>
+    <string name="playback_position">Vị trí phát</string>
 </resources>
