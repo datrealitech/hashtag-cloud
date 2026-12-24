@@ -163,6 +163,7 @@ private fun SignedIn(vm: AppViewModel, state: AppState, userId: String, busy: Bo
     val openPlus: (() -> Unit)? = if (BuildConfig.PLUS_ENABLED) ({ nav.navigate("plus") }) else null
     val invite by vm.pendingJoin.collectAsStateWithLifecycle()
     val shared by vm.pendingShare.collectAsStateWithLifecycle()
+    val opened by vm.pendingOpen.collectAsStateWithLifecycle()
     val joined = invite?.let { name -> state.sharedHashtags.firstOrNull { it.name == name } }
 
     NavHost(nav, startDestination = "home") {
@@ -187,6 +188,10 @@ private fun SignedIn(vm: AppViewModel, state: AppState, userId: String, busy: Bo
                 // Deleted here or by its owner while this screen was open.
                 LaunchedEffect(Unit) { nav.popBackStack("home", inclusive = false) }
                 return@composable
+            }
+            LifecycleResumeEffect(id) {
+                vm.newFiles.dismiss(id)
+                onPauseOrDispose {}
             }
             val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) {
                 vm.addFiles(id, it)
@@ -258,6 +263,7 @@ private fun SignedIn(vm: AppViewModel, state: AppState, userId: String, busy: Bo
                 onSaveName = vm::rename,
                 onPlus = openPlus,
                 onUnblock = vm::unblock,
+                notifications = { NotificationSwitch(vm.newFiles) },
                 onLogout = vm::signOut,
                 onDeleteAccount = vm::deleteAccount,
             )
@@ -277,6 +283,14 @@ private fun SignedIn(vm: AppViewModel, state: AppState, userId: String, busy: Bo
             nav.popBackStack("home", inclusive = false)
         }
     }
+    // A notification was tapped. The hashtag may be gone by now; then home is good enough.
+    LaunchedEffect(opened) {
+        val id = opened ?: return@LaunchedEffect
+        vm.consumePendingOpen()
+        if (state.hashtag(id) != null) nav.navigate("hashtag/$id") { popUpTo("home") }
+        else nav.popBackStack("home", inclusive = false)
+    }
+    AskToNotifyOnce(vm.newFiles, state.sharedHashtags.isNotEmpty())
     if (shared.isNotEmpty()) {
         ShareTargetDialog(shared.size, state, vm::discardPendingShare) { id ->
             vm.addPendingShare(id)

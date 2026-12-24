@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -365,6 +366,30 @@ fun StickerChip(label: String, selected: Boolean, shadow: Color = Mango, onClick
         fontWeight = FontWeight.Bold,
         maxLines = 1,
     )
+}
+
+/** A labelled on/off switch; the whole row toggles it. */
+@Composable
+fun StickerSwitch(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    val slide by animateDpAsState(
+        if (checked) 24.dp else 0.dp,
+        spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium),
+        label = "slide",
+    )
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            .toggleable(checked, remember { MutableInteractionSource() }, null, role = Role.Switch, onValueChange = onChange),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, Modifier.weight(1f).padding(end = 14.dp), color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        Box(
+            Modifier.padding(end = 3.dp, bottom = 3.dp).size(width = 56.dp, height = 32.dp)
+                .sticker(CircleShape, fill = if (checked) Mint else Hairline),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            Box(Modifier.offset(x = slide + 6.dp).size(20.dp).background(Color.White, CircleShape).border(2.dp, Ink, CircleShape))
+        }
+    }
 }
 
 fun formatSize(bytes: Long): String {

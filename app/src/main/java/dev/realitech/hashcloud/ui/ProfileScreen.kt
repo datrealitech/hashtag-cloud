@@ -35,6 +35,7 @@ fun ProfileScreen(
     /** Null while the paid plan is not on sale. */
     onPlus: (() -> Unit)?,
     onUnblock: (String) -> Unit,
+    notifications: @Composable () -> Unit,
     onLogout: () -> Unit,
     onDeleteAccount: () -> Unit,
 ) {
@@ -71,6 +72,10 @@ fun ProfileScreen(
                     content = Ink,
                 )
             }
+
+            Spacer(Modifier.height(10.dp))
+            Headline(stringResource(R.string.notifications), large = false)
+            notifications()
 
             if (state.blocked.isNotEmpty()) {
                 Spacer(Modifier.height(10.dp))

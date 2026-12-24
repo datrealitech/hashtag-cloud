@@ -269,6 +269,8 @@ class CloudRepository(private val api: SupabaseApi, private val cacheDir: File) 
             BlockedUser(row.getString("blocked"), row.getString("blocked_name"))
         }
         val hidden = blocked.mapTo(HashSet()) { it.id }
+        // Signed out during a background refresh: don't bring the old account back.
+        if (api.userId != me) throw CloudException(Reason.SESSION_EXPIRED)
         _state.value = AppState(
             user = User(profile.getString("id"), profile.getString("name"), profile.getBoolean("plus")),
             hashtags = (0 until rows.length()).map { i ->
