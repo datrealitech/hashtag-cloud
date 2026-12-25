@@ -32,6 +32,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
+    lint {
+        // Reports producers that do assign value (bug in the check bundled with Compose 1.7).
+        disable += "ProduceStateDoesNotAssignValue"
+    }
     buildFeatures {
         compose = true
         buildConfig = true

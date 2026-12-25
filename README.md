@@ -46,6 +46,13 @@ The app cannot sign anyone in until one of these is configured in Supabase
 - **Guest**: turn on "Allow anonymous sign-ins". While `GOOGLE_WEB_CLIENT_ID`
   is blank the Sign in button asks for a name and creates a guest account.
 
+## Notifications
+
+There is no push server: a WorkManager job checks for new files about every 15
+minutes while the user is signed in, and Android may delay it further. Instant
+push would need a Firebase project. In debug builds, run the check at once with
+`adb shell am broadcast -n dev.realitech.hashcloud/.CheckNowReceiver`.
+
 ## Store compliance
 
 - **Reporting and blocking**: long-press a file to report it or block its
