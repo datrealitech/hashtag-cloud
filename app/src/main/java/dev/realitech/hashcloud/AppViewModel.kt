@@ -5,6 +5,7 @@ import android.content.ContentResolver
 import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
+import android.widget.Toast
 import androidx.annotation.StringRes
 import androidx.core.content.IntentCompat
 import androidx.lifecycle.AndroidViewModel
@@ -108,7 +109,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         addFiles(hashtagId, uris)
     }
 
+    private var closed = false
+
+    override fun onCleared() {
+        closed = true
+    }
+
     fun notify(@StringRes res: Int, vararg args: Any) {
+        if (closed) {
+            // An upload outlived the screen; nobody reads the channel any more.
+            val app = getApplication<Application>()
+            Toast.makeText(app, app.getString(res, *args), Toast.LENGTH_LONG).show()
+            return
+        }
         _messages.trySend(UiMessage(res, *args))
     }
 
@@ -152,6 +165,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun submitHashtag(join: Boolean, name: String, password: String, onDone: (id: String?, error: Int?) -> Unit) {
         viewModelScope.launch {
             pending.update { it + 1 }
+            _busy.value = true
             try {
                 val id = withContext(Dispatchers.IO) {
                     if (join) repo.joinHashtag(name, password) else repo.createHashtag(name)
@@ -160,7 +174,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: CloudException) {
                 onDone(null, errorText(e.reason))
             } finally {
-                pending.update { it - 1 }
+                _busy.value = pending.updateAndGet { it - 1 } > 0
+                _hasSession.value = repo.hasSession
             }
         }
     }
@@ -177,7 +192,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun addFiles(hashtagId: String, uris: List<Uri>) {
         if (uris.isEmpty()) return
-        viewModelScope.launch {
+        getApplication<HashCloudApp>().scope.launch {
             val result = io { repo.addFiles(hashtagId, uris.map(::incoming)) } ?: return@launch
             if (result.added > 0) notify(R.string.files_added, result.added)
             if (result.tooLarge > 0) notify(R.string.files_too_large, result.tooLarge)

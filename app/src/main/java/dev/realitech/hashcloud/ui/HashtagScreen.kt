@@ -88,6 +88,7 @@ import dev.realitech.hashcloud.data.FileKind
 import dev.realitech.hashcloud.data.FileSort
 import dev.realitech.hashcloud.data.Hashtag
 import dev.realitech.hashcloud.data.ReportReason
+import dev.realitech.hashcloud.data.sampleSize
 import dev.realitech.hashcloud.data.filterFiles
 import dev.realitech.hashcloud.data.kindsIn
 import kotlinx.coroutines.Dispatchers
@@ -481,7 +482,8 @@ private fun rememberThumbnail(cloudFile: CloudFile, load: suspend (CloudFile) ->
             runCatching {
                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 BitmapFactory.decodeFile(file.path, bounds)
-                var sample = 1
+                // Start from the safe size: a very long, thin picture never gets there by its short side.
+                var sample = sampleSize(bounds.outWidth, bounds.outHeight)
                 while (bounds.outWidth / (sample * 2) >= 256 && bounds.outHeight / (sample * 2) >= 256) sample *= 2
                 BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample })
                     ?.asImageBitmap()

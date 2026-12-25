@@ -54,16 +54,35 @@ class CloudRepository(private val api: SupabaseApi, private val cacheDir: File) 
 
     /** Removes this user's stored files, then the account and everything it owns. */
     fun deleteAccount() = guarded {
-        val me = api.userId
-        load()
-        for (hashtag in _state.value.hashtags) {
-            for (file in hashtag.files) {
-                if (hashtag.ownerId == me || file.uploaderId == me) runCatching { api.deleteObject(BUCKET, file.path) }
-            }
-        }
+        eraseObjects(null)
         api.rpc("delete_account")
         api.clearSession()
         reset()
+    }
+
+    /**
+     * Deletes the stored objects of one owned hashtag, or everything this user must erase when
+     * [hashtagId] is null. The server lists them, since [state] leaves out blocked people's files
+     * and hashtags the user has left. Throws when something can't be deleted, so that callers
+     * don't drop the rows that point to it.
+     */
+    private fun eraseObjects(hashtagId: String?) {
+        var previous = emptySet<String>()
+        while (true) {
+            // The server may cap one answer, so ask again until nothing is left.
+            val rows = JSONArray(api.rpc("erasable_objects", JSONObject().put("p_hashtag", hashtagId ?: JSONObject.NULL)))
+            val paths = (0 until rows.length()).mapTo(HashSet()) { rows.getString(it) }
+            if (paths.isEmpty()) return
+            if (paths == previous) throw CloudException(Reason.UNKNOWN)
+            for (path in paths) {
+                try {
+                    api.deleteObject(BUCKET, path)
+                } catch (e: ApiException) {
+                    if (e.status == 401) throw e
+                }
+            }
+            previous = paths
+        }
     }
 
     fun rename(name: String) = guarded {
@@ -109,7 +128,7 @@ class CloudRepository(private val api: SupabaseApi, private val cacheDir: File) 
         val hashtag = _state.value.hashtag(id) ?: return@guarded
         if (hashtag.personal) return@guarded
         if (hashtag.ownerId == api.userId) {
-            hashtag.files.forEach { runCatching { api.deleteObject(BUCKET, it.path) } }
+            eraseObjects(id)
             api.delete("/rest/v1/hashtags?id=eq.$id")
         } else {
             api.delete("/rest/v1/hashtag_members?hashtag_id=eq.$id&user_id=eq.${api.userId}")
@@ -125,38 +144,49 @@ class CloudRepository(private val api: SupabaseApi, private val cacheDir: File) 
     }
 
     fun addFiles(hashtagId: String, incoming: List<IncomingFile>): AddResult = guarded {
+        class Staged(val id: String, val name: String, val mime: String, val local: File)
+
         var added = 0
         var tooLarge = 0
         var failed = 0
         var room = _state.value.run { quotaBytes - usedBytes }
+        // Copy everything before the first upload: the right to read files shared by another app
+        // ends when the user goes back to it.
+        val staged = ArrayList<Staged>()
         for (file in incoming) {
             val id = UUID.randomUUID().toString()
-            val key = "$hashtagId/$id"
-            val name = localFileName(file.name).take(255).ifBlank { "file" }
+            val name = localFileName(file.name)
             val local = File(File(File(blobs, hashtagId), id), name)
-            var uploaded = false
-            try {
+            val fits = try {
                 local.parentFile!!.mkdirs()
-                if (!copyLimited(file, local, minOf(room, MAX_FILE_BYTES))) {
-                    tooLarge++
-                    continue
-                }
-                api.upload(BUCKET, key, file.mime, local)
+                copyLimited(file, local, minOf(room, MAX_FILE_BYTES))
+            } catch (e: Exception) {
+                null
+            }
+            if (fits == true) {
+                room -= local.length()
+                staged += Staged(id, name, file.mime, local)
+            } else {
+                if (fits == null) failed++ else tooLarge++
+                local.parentFile!!.deleteRecursively()
+            }
+        }
+        for (file in staged) {
+            val key = "$hashtagId/${file.id}"
+            try {
+                api.upload(BUCKET, key, file.mime, file.local)
                 try {
-                    val row = JSONObject().put("id", id).put("hashtag_id", hashtagId).put("name", name).put("path", key)
+                    val row = JSONObject().put("id", file.id).put("hashtag_id", hashtagId).put("name", file.name).put("path", key)
                     api.post("/rest/v1/files", row)
                 } catch (e: Exception) {
                     runCatching { api.deleteObject(BUCKET, key) }
                     throw e
                 }
-                room -= local.length()
+                // The local copy stays as the file's download cache.
                 added++
-                uploaded = true
             } catch (e: Exception) {
                 failed++
-            } finally {
-                // The copy of an uploaded file doubles as its download cache.
-                if (!uploaded) local.parentFile!!.deleteRecursively()
+                file.local.parentFile!!.deleteRecursively()
             }
         }
         load()
@@ -336,6 +366,18 @@ class CloudRepository(private val api: SupabaseApi, private val cacheDir: File) 
     }
 }
 
-/** [name] made safe to use on disk. Names from the server may hold "../", as only this app cleans them on upload. */
-fun localFileName(name: String): String =
-    name.replace(Regex("[/\\\\\\p{Cntrl}]"), "_").let { if (it == "." || it == "..") "file" else it }
+// Android file systems allow 255 bytes, and downloads add a suffix.
+private const val MAX_NAME_BYTES = 200
+
+/** [name] made safe to use on disk: no path parts, and short enough even in accented Vietnamese. */
+fun localFileName(name: String): String {
+    val clean = name.replace(Regex("[/\\\\\\p{Cntrl}]"), "_").ifBlank { "file" }
+    if (clean == "." || clean == "..") return "file"
+    if (clean.toByteArray().size <= MAX_NAME_BYTES) return clean
+    val extension = clean.substringAfterLast('.', "").takeIf { it.length in 1..10 }?.let { ".$it" }.orEmpty()
+    var base = clean.removeSuffix(extension)
+    while ((base + extension).toByteArray().size > MAX_NAME_BYTES) {
+        base = base.dropLast(if (base.last().isLowSurrogate()) 2 else 1)
+    }
+    return base + extension
+}

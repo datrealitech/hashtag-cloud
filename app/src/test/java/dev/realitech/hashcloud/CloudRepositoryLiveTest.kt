@@ -187,6 +187,25 @@ class CloudRepositoryLiveTest {
     }
 
     @Test
+    fun `deleting a hashtag erases files its owner cannot see`() {
+        val a = repo("HASHCLOUD_TEST_EMAIL_A", "Tester A")
+        val b = repo("HASHCLOUD_TEST_EMAIL_B", "Tester B")
+        val before = b.state.value.usedBytes
+        val id = a.createHashtag("hc_erase_${System.currentTimeMillis() % 1_000_000}")
+        b.joinHashtag(a.state.value.hashtag(id)!!.name, null)
+        b.addFiles(id, listOf(bytes("from-b.jpg", 10)))
+        a.refresh()
+        a.blockUploader(a.state.value.hashtag(id)!!.files.single())
+        assertTrue(a.state.value.hashtag(id)!!.files.isEmpty())
+        a.unblock(a.state.value.blocked.single().id)
+        a.blockUploader(a.state.value.hashtag(id)!!.files.single())
+        a.removeHashtag(id)
+        a.unblock(a.state.value.blocked.single().id)
+        b.refresh()
+        assertEquals(before, b.state.value.usedBytes)
+    }
+
+    @Test
     fun `session survives a restart and sign out ends it`() {
         val store = MemoryStore()
         val first = repo("HASHCLOUD_TEST_EMAIL_A", "Tester A", store)
