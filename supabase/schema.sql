@@ -129,6 +129,11 @@ begin
   if not found then
     raise exception 'object_not_found';
   end if;
+  -- Re-check the quota with the real size, one upload at a time per person.
+  perform pg_advisory_xact_lock(hashtextextended((select auth.uid())::text, 1));
+  if public.storage_used() > public.storage_quota() then
+    raise exception 'quota_exceeded';
+  end if;
   new.uploader := (select auth.uid());
   new.size := coalesce((obj.metadata->>'size')::bigint, 0);
   new.mime := coalesce(nullif(obj.metadata->>'mimetype', ''), 'application/octet-stream');
@@ -229,7 +234,8 @@ revoke execute on function public.hashtags_add_owner(), public.files_fill() from
 revoke all on public.profiles, public.hashtags, public.hashtag_secrets,
   public.hashtag_members, public.files from anon, authenticated;
 grant select on public.profiles, public.hashtags, public.hashtag_members, public.files to authenticated;
-grant insert (id, name) on public.hashtags to authenticated;
+-- No client-chosen id: an ex-member could recreate a deleted hashtag and reach leftovers in storage.
+grant insert (name) on public.hashtags to authenticated;
 grant delete on public.hashtags, public.hashtag_members, public.files to authenticated;
 grant insert (id, hashtag_id, name, path) on public.files to authenticated;
 
@@ -399,14 +405,16 @@ revoke execute on function public.hashtag_member_list(uuid), public.remove_hasht
 grant execute on function public.hashtag_member_list(uuid), public.remove_hashtag_member(uuid, uuid) to authenticated;
 
 -- ================================================================ hardening
--- Migrations "limit_join_password_guesses", "reject_path_characters_in_file_names"
--- and "files_path_matches_ids".
+-- Migrations "limit_join_password_guesses", "reject_path_characters_in_file_names",
+-- "files_path_matches_ids" and "complete_file_cleanup_and_limits" (the last one
+-- also changed files_fill and the hashtags grant above).
 
 -- Wrong join passwords, kept to slow down guessing.
 create table public.join_failures (
   id bigint generated always as identity primary key,
   hashtag_id uuid not null references public.hashtags on delete cascade,
-  user_id uuid not null references public.profiles on delete cascade,
+  -- Kept when the account goes, or deleting it would reset the cap.
+  user_id uuid references public.profiles on delete set null,
   created_at timestamptz not null default now()
 );
 create index join_failures_hashtag_idx on public.join_failures (hashtag_id, created_at);
@@ -438,10 +446,11 @@ begin
     -- One guess at a time per hashtag, so parallel requests cannot slip past the count.
     perform pg_advisory_xact_lock(hashtextextended(target::text, 0));
     delete from public.join_failures where hashtag_id = target and created_at < now() - interval '1 hour';
-    -- The per-hashtag cap also covers someone rotating through accounts.
+    -- The per-hashtag cap covers someone rotating through accounts. It is high because
+    -- reaching it also keeps out people who know the password.
     if (select count(*) from public.join_failures
           where hashtag_id = target and user_id = me and created_at > now() - interval '15 minutes') >= 5
-       or (select count(*) from public.join_failures where hashtag_id = target) >= 100 then
+       or (select count(*) from public.join_failures where hashtag_id = target) >= 300 then
       return json_build_object('error', 'too_many_attempts');
     end if;
     if extensions.crypt(p_password, hash) <> hash then
@@ -464,3 +473,24 @@ alter table public.files add constraint files_name_not_a_path
   check (name !~ '[/\\[:cntrl:]]' and name not in ('.', '..'));
 alter table public.files add constraint files_path_matches_ids
   check (path = hashtag_id::text || '/' || id::text);
+
+-- Uploaders keep access to their own objects after leaving, so they can still be erased.
+create policy "hashcloud read own" on storage.objects for select to authenticated
+  using (bucket_id = 'files' and owner_id = (select auth.uid())::text);
+
+-- Every stored object the caller must erase: under one hashtag they own, or, with no
+-- argument, everything they uploaded plus everything under hashtags they own. Unlike the
+-- files the app shows, this includes hashtags they left and people they blocked.
+create function public.erasable_objects(p_hashtag uuid default null) returns setof text
+language sql stable security definer set search_path = '' as $$
+  select o.name from storage.objects o
+  where o.bucket_id = 'files' and (
+    (p_hashtag is not null and public.is_owner(p_hashtag) and public.path_hashtag(o.name) = p_hashtag)
+    or (p_hashtag is null and (
+      o.owner_id = (select auth.uid())::text
+      or public.path_hashtag(o.name) in (select id from public.hashtags where owner = (select auth.uid()))
+    ))
+  );
+$$;
+revoke execute on function public.erasable_objects(uuid) from public, anon;
+grant execute on function public.erasable_objects(uuid) to authenticated;
