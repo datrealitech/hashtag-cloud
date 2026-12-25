@@ -34,6 +34,7 @@ class UiMessage(@StringRes val res: Int, vararg val args: Any)
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val repo: CloudRepository = (app as HashCloudApp).repository
     val state = repo.state
+    val newFiles: NewFilesNotifier = (app as HashCloudApp).newFiles
 
     private val _messages = Channel<UiMessage>(Channel.BUFFERED)
     val messages = _messages.receiveAsFlow()
@@ -55,12 +56,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val _pendingShare = MutableStateFlow<List<Uri>>(emptyList())
     val pendingShare: StateFlow<List<Uri>> = _pendingShare.asStateFlow()
 
+    /** Hashtag id from a tapped notification, waiting to be opened. */
+    private val _pendingOpen = MutableStateFlow<String?>(null)
+    val pendingOpen: StateFlow<String?> = _pendingOpen.asStateFlow()
+
     init {
+        // Every way in or out of an account ends up here, including an expired session.
+        viewModelScope.launch(Dispatchers.IO) { _hasSession.collect { newFiles.sync() } }
         refresh()
     }
 
-    /** Picks up an invite link or shared files from the intent that opened the activity. */
+    /** Picks up an invite link, a tapped notification or shared files from the intent that opened the activity. */
     fun onIntent(intent: Intent) {
+        NewFilesNotifier.hashtagIdFrom(intent)?.let { _pendingOpen.value = it }
         when (intent.action) {
             Intent.ACTION_VIEW -> Invite.nameFrom(intent.dataString)?.let { _pendingJoin.value = it }
             Intent.ACTION_SEND ->
@@ -79,6 +87,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun consumePendingJoin() {
         _pendingJoin.value = null
+    }
+
+    fun consumePendingOpen() {
+        _pendingOpen.value = null
     }
 
     fun discardPendingShare() {
@@ -120,7 +132,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun refresh() {
-        if (repo.hasSession) run { repo.refresh() }
+        // The background check may have found the session expired in the meantime.
+        if (repo.hasSession) run { repo.refresh() } else _hasSession.value = false
     }
 
     fun signInWithGoogle(idToken: String, nonce: String, name: String) = run { repo.signInWithGoogle(idToken, nonce, name) }
@@ -232,6 +245,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         Reason.NOT_FOUND -> R.string.hashtag_not_found
         Reason.PASSWORD_REQUIRED -> R.string.password_required
         Reason.WRONG_PASSWORD -> R.string.wrong_password
+        Reason.TOO_MANY_ATTEMPTS -> R.string.too_many_attempts
         Reason.GUEST_DISABLED -> R.string.guest_disabled
         Reason.SIGN_IN_FAILED -> R.string.sign_in_failed
         Reason.SESSION_EXPIRED -> R.string.session_expired

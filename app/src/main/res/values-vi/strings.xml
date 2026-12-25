@@ -154,4 +154,14 @@
     <string name="play">Phát</string>
     <string name="pause">Tạm dừng</string>
     <string name="playback_position">Vị trí phát</string>
+    <string name="notifications">Thông báo</string>
+    <string name="notify_new_files">Có tệp mới trong hashtag của tôi</string>
+    <string name="notifications_blocked">Thông báo đang bị chặn</string>
+    <string name="notifications_blocked_body">Để biết khi có tệp mới, hãy cho phép Hash Cloud gửi thông báo trong phần cài đặt hệ thống.</string>
+    <string name="open_settings">Mở cài đặt</string>
+    <string name="new_files">Tệp mới</string>
+    <plurals name="new_files_in">
+        <item quantity="other">#%1$s: %2$d tệp mới</item>
+    </plurals>
+    <string name="too_many_attempts">Sai mật khẩu quá nhiều lần. Hãy thử lại sau ít nhất 15 phút.</string>
 </resources>

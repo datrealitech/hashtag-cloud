@@ -397,3 +397,70 @@ $$;
 
 revoke execute on function public.hashtag_member_list(uuid), public.remove_hashtag_member(uuid, uuid) from public, anon;
 grant execute on function public.hashtag_member_list(uuid), public.remove_hashtag_member(uuid, uuid) to authenticated;
+
+-- ================================================================ hardening
+-- Migrations "limit_join_password_guesses", "reject_path_characters_in_file_names"
+-- and "files_path_matches_ids".
+
+-- Wrong join passwords, kept to slow down guessing.
+create table public.join_failures (
+  id bigint generated always as identity primary key,
+  hashtag_id uuid not null references public.hashtags on delete cascade,
+  user_id uuid not null references public.profiles on delete cascade,
+  created_at timestamptz not null default now()
+);
+create index join_failures_hashtag_idx on public.join_failures (hashtag_id, created_at);
+create index join_failures_user_idx on public.join_failures (user_id);
+alter table public.join_failures enable row level security;
+revoke all on public.join_failures from anon, authenticated;
+
+-- Replaces join_hashtag for the app. Outcomes are returned, not raised: an
+-- exception would roll back the failure row and the limit would never trip.
+create function public.try_join_hashtag(p_name text, p_password text default null) returns json
+language plpgsql security definer set search_path = '' as $$
+declare
+  me uuid := (select auth.uid());
+  target uuid;
+  hash text;
+begin
+  if me is null or not exists (select 1 from public.profiles where id = me) then
+    raise exception 'not_authenticated';
+  end if;
+  select id into target from public.hashtags
+    where name = lower(ltrim(btrim(p_name), '#')) and not personal;
+  if target is null then return json_build_object('error', 'hashtag_not_found'); end if;
+  if exists (select 1 from public.hashtag_members where hashtag_id = target and user_id = me) then
+    return json_build_object('id', target);
+  end if;
+  select password_hash into hash from public.hashtag_secrets where hashtag_id = target;
+  if hash is not null then
+    if coalesce(p_password, '') = '' then return json_build_object('error', 'password_required'); end if;
+    -- One guess at a time per hashtag, so parallel requests cannot slip past the count.
+    perform pg_advisory_xact_lock(hashtextextended(target::text, 0));
+    delete from public.join_failures where hashtag_id = target and created_at < now() - interval '1 hour';
+    -- The per-hashtag cap also covers someone rotating through accounts.
+    if (select count(*) from public.join_failures
+          where hashtag_id = target and user_id = me and created_at > now() - interval '15 minutes') >= 5
+       or (select count(*) from public.join_failures where hashtag_id = target) >= 100 then
+      return json_build_object('error', 'too_many_attempts');
+    end if;
+    if extensions.crypt(p_password, hash) <> hash then
+      insert into public.join_failures (hashtag_id, user_id) values (target, me);
+      return json_build_object('error', 'wrong_password');
+    end if;
+  end if;
+  insert into public.hashtag_members (hashtag_id, user_id) values (target, me) on conflict do nothing;
+  return json_build_object('id', target);
+end;
+$$;
+
+revoke execute on function public.try_join_hashtag(text, text) from public, anon;
+grant execute on function public.try_join_hashtag(text, text) to authenticated;
+-- The unlimited version stays defined but can no longer be called by clients.
+revoke execute on function public.join_hashtag(text, text) from public, anon, authenticated;
+
+-- File names and paths become local paths on members' devices.
+alter table public.files add constraint files_name_not_a_path
+  check (name !~ '[/\\[:cntrl:]]' and name not in ('.', '..'));
+alter table public.files add constraint files_path_matches_ids
+  check (path = hashtag_id::text || '/' || id::text);

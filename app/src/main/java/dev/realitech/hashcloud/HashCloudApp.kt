@@ -15,4 +15,6 @@ class HashCloudApp : Application() {
         )
         CloudRepository(api, cacheDir)
     }
+
+    val newFiles: NewFilesNotifier by lazy { NewFilesNotifier(this, repository) }
 }

@@ -91,18 +91,17 @@ class CloudRepository(private val api: SupabaseApi, private val cacheDir: File) 
     fun joinHashtag(rawName: String, password: String?): String = guarded {
         val name = normalizeName(rawName) ?: throw CloudException(Reason.INVALID_NAME)
         val args = JSONObject().put("p_name", name).put("p_password", password.orEmpty())
-        val id = try {
-            api.rpc("join_hashtag", args)
-        } catch (e: ApiException) {
-            throw when (e.message.orEmpty().substringAfterLast(": ")) {
-                "hashtag_not_found" -> CloudException(Reason.NOT_FOUND, e)
-                "password_required" -> CloudException(Reason.PASSWORD_REQUIRED, e)
-                "wrong_password" -> CloudException(Reason.WRONG_PASSWORD, e)
-                else -> e
-            }
+        val result = JSONObject(api.rpc("try_join_hashtag", args))
+        when (result.optString("error")) {
+            "" -> {}
+            "hashtag_not_found" -> throw CloudException(Reason.NOT_FOUND)
+            "password_required" -> throw CloudException(Reason.PASSWORD_REQUIRED)
+            "wrong_password" -> throw CloudException(Reason.WRONG_PASSWORD)
+            "too_many_attempts" -> throw CloudException(Reason.TOO_MANY_ATTEMPTS)
+            else -> throw CloudException(Reason.UNKNOWN)
         }
         load()
-        id.trim().trim('"')
+        result.getString("id")
     }
 
     /** Deletes the hashtag when the user owns it, otherwise leaves it. */
@@ -269,6 +268,8 @@ class CloudRepository(private val api: SupabaseApi, private val cacheDir: File) 
             BlockedUser(row.getString("blocked"), row.getString("blocked_name"))
         }
         val hidden = blocked.mapTo(HashSet()) { it.id }
+        // Signed out during a background refresh: don't bring the old account back.
+        if (api.userId != me) throw CloudException(Reason.SESSION_EXPIRED)
         _state.value = AppState(
             user = User(profile.getString("id"), profile.getString("name"), profile.getBoolean("plus")),
             hashtags = (0 until rows.length()).map { i ->
@@ -337,4 +338,4 @@ class CloudRepository(private val api: SupabaseApi, private val cacheDir: File) 
 
 /** [name] made safe to use on disk. Names from the server may hold "../", as only this app cleans them on upload. */
 fun localFileName(name: String): String =
-    name.replace(Regex("[/\\\\\\u0000]"), "_").let { if (it == "." || it == "..") "file" else it }
+    name.replace(Regex("[/\\\\\\p{Cntrl}]"), "_").let { if (it == "." || it == "..") "file" else it }

@@ -277,7 +277,8 @@ private fun HashtagNameDialog(
     var password by rememberSaveable { mutableStateOf("") }
     var error by rememberSaveable { mutableStateOf<Int?>(null) }
     var working by remember { mutableStateOf(false) }
-    val passwordError = error == R.string.password_required || error == R.string.wrong_password
+    val passwordError = error == R.string.password_required || error == R.string.wrong_password ||
+        error == R.string.too_many_attempts
     StickerDialog(
         onDismiss = onDismiss,
         title = stringResource(if (join) R.string.join_hashtag else R.string.create_hashtag),

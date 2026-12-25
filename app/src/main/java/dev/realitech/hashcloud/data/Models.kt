@@ -62,7 +62,7 @@ enum class ReportReason(val code: String) {
 
 class CloudException(val reason: Reason, cause: Throwable? = null) : Exception(reason.name, cause) {
     enum class Reason {
-        INVALID_NAME, DUPLICATE, NOT_FOUND, PASSWORD_REQUIRED, WRONG_PASSWORD,
+        INVALID_NAME, DUPLICATE, NOT_FOUND, PASSWORD_REQUIRED, WRONG_PASSWORD, TOO_MANY_ATTEMPTS,
         GUEST_DISABLED, SIGN_IN_FAILED, SESSION_EXPIRED, NETWORK, UNKNOWN,
     }
 }

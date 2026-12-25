@@ -151,8 +151,10 @@ class SupabaseApi(
             val body = JSONObject().put("refresh_token", current.refresh).toString()
             setSession(JSONObject(call("POST", "/auth/v1/token?grant_type=refresh_token", body, auth = false)))
         } catch (e: ApiException) {
+            // A busy or failing server (429, 5xx) says nothing about the session; keep it.
+            if (e.status !in setOf(400, 401, 403)) throw e
             // The refresh token was revoked or already used; only a new sign-in helps.
-            if (e.status in 400..499) clearSession()
+            clearSession()
             throw ApiException(401, "session_expired", e.message.orEmpty())
         }
         session!!.access

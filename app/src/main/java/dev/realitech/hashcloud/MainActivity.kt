@@ -8,8 +8,12 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import dev.realitech.hashcloud.ui.AppRoot
 import dev.realitech.hashcloud.ui.HashCloudTheme
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private val vm: AppViewModel by viewModels()
@@ -20,6 +24,7 @@ class MainActivity : ComponentActivity() {
         // A recreated activity (rotation) or one reopened from Recents gets its old intent again.
         val replayed = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
         if (savedInstanceState == null && !replayed) vm.onIntent(intent)
+        lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { vm.newFiles.watch() } }
         setContent { HashCloudTheme { AppRoot(vm) } }
     }
 

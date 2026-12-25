@@ -476,8 +476,8 @@ private fun FileTile(
 @Composable
 private fun rememberThumbnail(cloudFile: CloudFile, load: suspend (CloudFile) -> File?): ImageBitmap? {
     val bitmap by produceState<ImageBitmap?>(null, cloudFile.id) {
-        val file = load(cloudFile) ?: return@produceState
-        value = withContext(Dispatchers.IO) {
+        val file = load(cloudFile)
+        value = if (file == null) null else withContext(Dispatchers.IO) {
             runCatching {
                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 BitmapFactory.decodeFile(file.path, bounds)

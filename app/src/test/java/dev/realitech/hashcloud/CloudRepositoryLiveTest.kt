@@ -161,6 +161,32 @@ class CloudRepositoryLiveTest {
     }
 
     @Test
+    fun `password guessing is cut off`() {
+        val a = repo("HASHCLOUD_TEST_EMAIL_A", "Tester A")
+        val b = repo("HASHCLOUD_TEST_EMAIL_B", "Tester B")
+        val name = "hc_guess_${System.currentTimeMillis() % 1_000_000}"
+        val id = a.createHashtag(name)
+        try {
+            a.setPassword(id, "s3cret")
+            repeat(5) { failsWith(Reason.WRONG_PASSWORD) { b.joinHashtag(name, "guess$it") } }
+            // Even the right password is refused while the limit holds.
+            failsWith(Reason.TOO_MANY_ATTEMPTS) { b.joinHashtag(name, "s3cret") }
+            assertNull(b.state.value.hashtag(id))
+            // Members listed and removed by the owner only.
+            a.setPassword(id, null)
+            b.joinHashtag(name, null)
+            assertEquals(2, a.members(id).size)
+            val bId = b.state.value.user!!.id
+            failsWith(Reason.UNKNOWN) { b.removeMember(id, a.state.value.user!!.id) }
+            a.removeMember(id, bId)
+            b.refresh()
+            assertNull(b.state.value.hashtag(id))
+        } finally {
+            a.removeHashtag(id)
+        }
+    }
+
+    @Test
     fun `session survives a restart and sign out ends it`() {
         val store = MemoryStore()
         val first = repo("HASHCLOUD_TEST_EMAIL_A", "Tester A", store)

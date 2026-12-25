@@ -157,4 +157,15 @@
     <string name="play">Play</string>
     <string name="pause">Pause</string>
     <string name="playback_position">Playback position</string>
+    <string name="notifications">Notifications</string>
+    <string name="notify_new_files">New files in my hashtags</string>
+    <string name="notifications_blocked">Notifications are blocked</string>
+    <string name="notifications_blocked_body">To hear about new files, allow notifications for Hash Cloud in system settings.</string>
+    <string name="open_settings">Open settings</string>
+    <string name="new_files">New files</string>
+    <plurals name="new_files_in">
+        <item quantity="one">#%1$s: %2$d new file</item>
+        <item quantity="other">#%1$s: %2$d new files</item>
+    </plurals>
+    <string name="too_many_attempts">Too many wrong passwords. Try again in 15 minutes or later.</string>
 </resources>
