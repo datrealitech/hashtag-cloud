@@ -227,15 +227,31 @@ class CloudRepositoryLiveTest {
     }
 
     @Test
-    fun `guest sign-in reports when the server has it disabled`() {
-        assumeTrue(password != null)
-        val api = SupabaseApi(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_KEY, MemoryStore())
-        val repo = CloudRepository(api, tmp.newFolder())
+    fun `guests can share, and deleting their account erases everything`() {
+        assumeTrue("live tests not requested", System.getenv("HASHCLOUD_TEST_GUESTS") != null)
+        fun guest(name: String) = CloudRepository(
+            SupabaseApi(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_KEY, MemoryStore()), tmp.newFolder(),
+        ).apply { signInAsGuest(name) }
+        val a = guest("Khách A")
+        val b = guest("Khách B")
         try {
-            repo.signInAsGuest("Guest")
-            repo.deleteAccount()
-        } catch (e: CloudException) {
-            assertEquals(Reason.GUEST_DISABLED, e.reason)
+            assertEquals("Khách A", a.state.value.user?.name)
+            val name = "hc_guest_${System.currentTimeMillis() % 1_000_000}"
+            val id = a.createHashtag(name)
+            a.setPassword(id, "s3cret")
+            failsWith(Reason.WRONG_PASSWORD) { b.joinHashtag(name, "nope") }
+            b.joinHashtag(name, "s3cret")
+            assertEquals(AddResult(1, 0, 0), b.addFiles(id, listOf(bytes("b.jpg", 10))))
+            a.refresh()
+            assertEquals("Khách B", a.state.value.hashtag(id)!!.files.single().uploader)
+            b.deleteAccount()
+            assertFalse(b.hasSession)
+            a.refresh()
+            assertTrue(a.state.value.hashtag(id)!!.files.isEmpty())
+        } finally {
+            if (b.hasSession) b.deleteAccount()
+            a.deleteAccount()
         }
+        assertNull(a.state.value.user)
     }
 }
