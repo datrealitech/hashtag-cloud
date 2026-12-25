@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -54,6 +55,8 @@ import dev.realitech.hashcloud.R
 
 @Composable
 fun LoginScreen(
+    /** False while the build has no Google client ID; the button then starts a guest account. */
+    google: Boolean,
     onSignIn: () -> Unit,
     onNeedConsent: () -> Unit,
     onOpenTerms: () -> Unit,
@@ -98,12 +101,15 @@ fun LoginScreen(
                 ConsentRow(privacy, { privacy = it }, stringResource(R.string.privacy_policy), onOpenPrivacy)
                 Spacer(Modifier.height(12.dp))
                 PillButton(
-                    stringResource(R.string.continue_with_google),
+                    stringResource(if (google) R.string.continue_with_google else R.string.continue_as_guest),
                     { if (terms && privacy) onSignIn() else onNeedConsent() },
                     Modifier.fillMaxWidth(),
                     container = Color.White,
                     content = Ink,
-                    icon = { Image(painterResource(R.drawable.ic_google), null, Modifier.size(22.dp)) },
+                    icon = {
+                        if (google) Image(painterResource(R.drawable.ic_google), null, Modifier.size(22.dp))
+                        else Icon(Icons.Filled.Person, null, Modifier.size(22.dp))
+                    },
                 )
             }
         }

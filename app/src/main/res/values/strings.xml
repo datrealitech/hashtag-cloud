@@ -11,7 +11,7 @@
     <string name="accept_terms_first">Accept the Terms of Use and Privacy Policy to continue</string>
     <string name="sign_in_failed">Sign-in failed. Please try again.</string>
     <string name="local_profile_title">Your name</string>
-    <string name="local_profile_body">Google sign-in isn\'t set up in this build yet. Continue with a guest account under this name.</string>
+    <string name="local_profile_body">Pick the name others will see. A guest account lives only on this phone: signing out or removing the app loses access to it.</string>
     <string name="name_hint">Name</string>
 
     <string name="my_hashtags">My hashtags</string>
@@ -168,4 +168,5 @@
         <item quantity="other">#%1$s: %2$d new files</item>
     </plurals>
     <string name="too_many_attempts">Too many wrong passwords. Try again in 15 minutes or later.</string>
+    <string name="continue_as_guest">Continue as guest</string>
 </resources>

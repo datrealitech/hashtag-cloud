@@ -127,6 +127,7 @@ private fun SignedOut(vm: AppViewModel, busy: Boolean) {
 
     Box {
         LoginScreen(
+            google = BuildConfig.GOOGLE_WEB_CLIENT_ID.isNotBlank(),
             onSignIn = {
                 val clientId = BuildConfig.GOOGLE_WEB_CLIENT_ID
                 if (clientId.isBlank()) {

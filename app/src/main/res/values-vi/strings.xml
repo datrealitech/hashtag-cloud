@@ -10,7 +10,7 @@
     <string name="accept_terms_first">Hãy đồng ý Điều khoản sử dụng và Chính sách quyền riêng tư để tiếp tục</string>
     <string name="sign_in_failed">Đăng nhập thất bại. Vui lòng thử lại.</string>
     <string name="local_profile_title">Tên của bạn</string>
-    <string name="local_profile_body">Bản dựng này chưa thiết lập đăng nhập Google. Tiếp tục bằng tài khoản khách với tên này.</string>
+    <string name="local_profile_body">Chọn tên để người khác nhận ra bạn. Tài khoản khách chỉ có trên máy này: đăng xuất hoặc gỡ ứng dụng là không vào lại được.</string>
     <string name="name_hint">Tên</string>
 
     <string name="my_hashtags">Hashtag của tôi</string>
@@ -164,4 +164,5 @@
         <item quantity="other">#%1$s: %2$d tệp mới</item>
     </plurals>
     <string name="too_many_attempts">Sai mật khẩu quá nhiều lần. Hãy thử lại sau ít nhất 15 phút.</string>
+    <string name="continue_as_guest">Tiếp tục với tư cách khách</string>
 </resources>
