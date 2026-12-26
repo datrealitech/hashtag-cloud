@@ -25,6 +25,9 @@ jobs:
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
       - run: ./gradlew :app:assembleDebug
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
       - run: pip install pillow==11.0.0
       - name: Let the emulator use hardware acceleration
         run: |

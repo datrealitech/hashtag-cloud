@@ -1,76 +1,111 @@
-# Hash Cloud
+<p align="center"><img src=".github/assets/banner.png" alt="Hash Cloud: share files with a hashtag"></p>
 
-Native Android app (Kotlin, Jetpack Compose) for sharing files in hashtags:
-create a hashtag, drop files into it, let others join by name (optionally
-behind a password), and keep private files in Personal Storage.
+<p align="center">
+  <b>English</b> · <a href="README.vi.md">Tiếng Việt</a> · <a href="https://datrealitech.github.io/hashtag-cloud/">Website</a> · <a href="DEVELOPMENT.md">Development guide</a>
+</p>
 
-## Look
+<div align="center">
 
-Outlined "sticker" UI: flat colours, thick ink outlines, hard offset shadows,
-tilted hashtag chips. The building blocks are in `ui/Components.kt` and the
-palette in `ui/Theme.kt`. Type is Be Vietnam Pro, bundled in `res/font` under
-the SIL Open Font License (`licenses/BeVietnamPro-OFL.txt`).
+[![Android CI](https://github.com/datrealitech/hashtag-cloud/actions/workflows/android.yml/badge.svg)](https://github.com/datrealitech/hashtag-cloud/actions/workflows/android.yml)
+[![Stars](https://img.shields.io/github/stars/datrealitech/hashtag-cloud?style=flat&logo=github&color=FFC93C&labelColor=1B1A3A)](https://github.com/datrealitech/hashtag-cloud/stargazers)
+[![Last commit](https://img.shields.io/github/last-commit/datrealitech/hashtag-cloud?color=19B98A&labelColor=1B1A3A)](https://github.com/datrealitech/hashtag-cloud/commits)
+![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-2F3BD6?logo=android&logoColor=white&labelColor=1B1A3A)
+![Kotlin](https://img.shields.io/badge/Kotlin-2.0-9147FF?logo=kotlin&logoColor=white&labelColor=1B1A3A)
+![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-2F3BD6?logo=jetpackcompose&logoColor=white&labelColor=1B1A3A)
+![Supabase](https://img.shields.io/badge/Supabase-Postgres%20%2B%20Storage-19B98A?logo=supabase&logoColor=white&labelColor=1B1A3A)
 
-## Build
+</div>
 
+**Hash Cloud** is a native Android app for sharing files through hashtags. Create `#dalat_2026`, drop in photos and documents, and everyone who joins the hashtag gets them. No folders to manage and no email addresses to collect.
+
+## Screenshots
+
+<table>
+  <tr>
+    <td align="center" width="25%"><img src=".github/assets/login.png" alt="Sign in"><br><sub><b>Sign in</b></sub></td>
+    <td align="center" width="25%"><img src=".github/assets/home.png" alt="Your hashtags"><br><sub><b>Your hashtags</b></sub></td>
+    <td align="center" width="25%"><img src=".github/assets/hashtag.png" alt="Files in a hashtag"><br><sub><b>Files in a hashtag</b></sub></td>
+    <td align="center" width="25%"><img src=".github/assets/preview.png" alt="In-app preview"><br><sub><b>In-app preview</b></sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="25%"><img src=".github/assets/members.png" alt="Members"><br><sub><b>Members</b></sub></td>
+    <td align="center" width="25%"><img src=".github/assets/qr.png" alt="QR invite"><br><sub><b>QR invite</b></sub></td>
+    <td align="center" width="25%"><img src=".github/assets/join.png" alt="Join"><br><sub><b>Join</b></sub></td>
+    <td align="center" width="25%"><img src=".github/assets/profile.png" alt="Profile"><br><sub><b>Profile</b></sub></td>
+  </tr>
+</table>
+
+<sub>Captured from the app running on an Android emulator, with sample data.</sub>
+
+## Features
+
+| | |
+|---|---|
+| **Hashtags as shared spaces** | Create one, or join by name, invite link or QR code. |
+| **Join passwords** | Protect a hashtag with a password; repeated wrong guesses are blocked by the server. |
+| **Any file type** | Up to 50 MB per file and 1 GB per account. |
+| **In-app preview** | Images with zoom, PDF, video, audio and text. |
+| **Find files fast** | Search that ignores accents ("cau dat" finds "Cầu Đất"), filters by type, and sorting. |
+| **Share from any app** | Send files from the gallery or a chat app straight into a hashtag. |
+| **New-file notifications** | The app checks for new files in the background about every 15 minutes. |
+| **Personal Storage** | A private space only you can see. |
+| **Safety tools** | Report files, block people, remove members, delete your account and all your files. |
+| **English and Vietnamese** | Follows the phone's language. |
+
+## Quick start
+
+You need JDK 17+ and the Android SDK (platform 36).
+
+```bash
+git clone https://github.com/datrealitech/hashtag-cloud.git
+cd hashtag-cloud
+./gradlew :app:assembleDebug
+adb install app/build/outputs/apk/debug/app-debug.apk
 ```
-./gradlew :app:assembleDebug      # app/build/outputs/apk/debug/app-debug.apk
-./gradlew :app:testDebugUnitTest
+
+Every push is also built on [GitHub Actions](https://github.com/datrealitech/hashtag-cloud/actions/workflows/android.yml), with the debug APK attached to the run. Connecting your own backend and Google sign-in is covered in the [development guide](DEVELOPMENT.md).
+
+## How it works
+
+```mermaid
+flowchart LR
+  subgraph App["Android app · Kotlin"]
+    UI["Compose UI"] --> VM["AppViewModel"] --> Repo["CloudRepository"]
+    Worker["WorkManager check"] --> Repo
+  end
+  Repo --> API["SupabaseApi"]
+  subgraph Supabase
+    Auth["Auth"]
+    DB[("Postgres<br>row level security")]
+    Files["Storage"]
+  end
+  API --> Auth
+  API --> DB
+  API --> Files
+  Invite["Invite page<br>GitHub Pages"] -. "hashcloud://join" .-> UI
 ```
 
-Needs JDK 17+ and the Android SDK (platform 35). Point `local.properties` at it
-with `sdk.dir=...` or open the project in Android Studio.
+Who can read, add or delete a file is decided on the server with Postgres row level security, not in the app. Join passwords are stored only as bcrypt hashes that no client can read.
 
-## Backend
+## Roadmap
 
-Data lives in a Supabase project (Postgres, Auth, Storage); its URL and
-publishable key are in `gradle.properties`. `supabase/schema.sql` is the schema
-applied there. Access is enforced on the server with row level security:
-members read a hashtag's files, only the uploader or the hashtag owner deletes
-them, and password hashes are never readable by clients. Files are capped at
-50 MB each and 1 GB per account (1,000 GB when `profiles.plus` is set).
+- [x] Guest accounts, hashtags, join passwords, invite links and QR codes
+- [x] In-app preview, search, notifications, reporting and blocking
+- [ ] Google sign-in (built in, waiting for configuration)
+- [ ] Google Play release
+- [ ] Instant push notifications
+- [ ] hashcloud+ with 1,000 GB
 
-`CloudRepositoryLiveTest` runs against the real project and is skipped unless
-`HASHCLOUD_TEST_EMAIL_A`, `HASHCLOUD_TEST_EMAIL_B` (two confirmed
-email/password users) and `HASHCLOUD_TEST_PASSWORD` are set.
+## Star history
 
-## Sign-in setup
+If Hash Cloud is useful to you, a star helps other people find it.
 
-The app cannot sign anyone in until one of these is configured in Supabase
-(Authentication → Sign In / Providers):
+<a href="https://star-history.com/#datrealitech/hashtag-cloud&Date">
+  <img src="https://api.star-history.com/svg?repos=datrealitech/hashtag-cloud&type=Date" alt="Star history chart" width="640">
+</a>
 
-- **Google**: enable the Google provider with a Google Cloud *Web* OAuth client
-  ID, and put the same ID in `GOOGLE_WEB_CLIENT_ID` in `gradle.properties`. The
-  Google Cloud project also needs an *Android* OAuth client for the package
-  `dev.realitech.hashcloud` and the signing certificate's SHA-1.
-- **Guest**: turn on "Allow anonymous sign-ins". While `GOOGLE_WEB_CLIENT_ID`
-  is blank the Sign in button asks for a name and creates a guest account.
+## Contact
 
-## Notifications
+Built by REALITECH COMPANY LIMITED · [dat@realitech.dev](mailto:dat@realitech.dev) · [Terms](https://datrealitech.github.io/hashtag-cloud/terms.html) · [Privacy](https://datrealitech.github.io/hashtag-cloud/privacy.html)
 
-There is no push server: a WorkManager job checks for new files about every 15
-minutes while the user is signed in, and Android may delay it further. Instant
-push would need a Firebase project. In debug builds, run the check at once with
-`adb shell am broadcast -n dev.realitech.hashcloud/.CheckNowReceiver`.
-
-## Store compliance
-
-- **Reporting and blocking**: long-press a file to report it or block its
-  uploader. Reports land in the `reports` table; review them in the Supabase
-  dashboard and delete offending files there. Blocked people are listed in the
-  profile screen.
-- **Legal pages**: `docs/` holds the Terms of Use, Privacy Policy and the
-  account deletion page required by Google Play. They are drafts: fill in the
-  contact email (marked in square brackets) and have them reviewed. Publish the
-  folder (for example with GitHub Pages) and set `LEGAL_BASE_URL` in
-  `gradle.properties` to where it is served.
-- **Account deletion**: in the app under Profile, or through
-  `docs/delete-account.html`, which files a row in `deletion_requests` for the
-  operator to verify and carry out.
-- **Target API**: 36.
-
-## Not done yet
-
-- **hashcloud+**: hidden behind `PLUS_ENABLED=false` in `gradle.properties`
-  until Play Billing exists. The quota is raised by setting `profiles.plus` in
-  the database.
+No open-source licence has been granted for this code. The bundled Be Vietnam Pro typeface is under the [SIL Open Font License](licenses/BeVietnamPro-OFL.txt).
