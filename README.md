@@ -9,6 +9,7 @@
 [![Android CI](https://github.com/datrealitech/hashtag-cloud/actions/workflows/android.yml/badge.svg)](https://github.com/datrealitech/hashtag-cloud/actions/workflows/android.yml)
 [![Stars](https://img.shields.io/github/stars/datrealitech/hashtag-cloud?style=flat&logo=github&color=FFC93C&labelColor=1B1A3A)](https://github.com/datrealitech/hashtag-cloud/stargazers)
 [![Last commit](https://img.shields.io/github/last-commit/datrealitech/hashtag-cloud?color=19B98A&labelColor=1B1A3A)](https://github.com/datrealitech/hashtag-cloud/commits)
+[![License: MIT](https://img.shields.io/badge/License-MIT-FFC93C?labelColor=1B1A3A)](LICENSE)
 ![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-2F3BD6?logo=android&logoColor=white&labelColor=1B1A3A)
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.0-9147FF?logo=kotlin&logoColor=white&labelColor=1B1A3A)
 ![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-2F3BD6?logo=jetpackcompose&logoColor=white&labelColor=1B1A3A)
@@ -108,4 +109,6 @@ If Hash Cloud is useful to you, a star helps other people find it.
 
 Built by REALITECH COMPANY LIMITED · [dat@realitech.dev](mailto:dat@realitech.dev) · [Terms](https://datrealitech.github.io/hashtag-cloud/terms.html) · [Privacy](https://datrealitech.github.io/hashtag-cloud/privacy.html)
 
-No open-source licence has been granted for this code. The bundled Be Vietnam Pro typeface is under the [SIL Open Font License](licenses/BeVietnamPro-OFL.txt).
+## License
+
+Released under the [MIT License](LICENSE). The bundled Be Vietnam Pro typeface is under the [SIL Open Font License](licenses/BeVietnamPro-OFL.txt).

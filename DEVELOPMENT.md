@@ -72,7 +72,6 @@ push would need a Firebase project. In debug builds, run the check at once with
 - **Legal pages**: `docs/` holds the Terms of Use, Privacy Policy and the
   account deletion page required by Google Play, plus the invite page. GitHub
   Pages serves the folder at the `LEGAL_BASE_URL` set in `gradle.properties`.
-  The terms and policy are still marked as drafts until they are reviewed.
 - **Account deletion**: in the app under Profile, or through
   `docs/delete-account.html`, which files a row in `deletion_requests` for the
   operator to verify and carry out.
