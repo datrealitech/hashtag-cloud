@@ -13,15 +13,27 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = 1
-        versionName = "0.1.0"
+        versionName = "1.0.0"
         for (key in listOf("SUPABASE_URL", "SUPABASE_KEY", "GOOGLE_WEB_CLIENT_ID", "LEGAL_BASE_URL")) {
             buildConfigField("String", key, "\"${(project.findProperty(key) as String?).orEmpty()}\"")
         }
         buildConfigField("boolean", "PLUS_ENABLED", (project.findProperty("PLUS_ENABLED") as String?) ?: "false")
     }
 
+    // Set by the release workflow or a private local environment; without them the build stays unsigned.
+    val keystore: String? = System.getenv("HASHCLOUD_KEYSTORE")
+    if (keystore != null) {
+        signingConfigs.create("release") {
+            storeFile = file(keystore)
+            storePassword = System.getenv("HASHCLOUD_KEYSTORE_PASSWORD")
+            keyAlias = "hashcloud"
+            keyPassword = System.getenv("HASHCLOUD_KEYSTORE_PASSWORD")
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))

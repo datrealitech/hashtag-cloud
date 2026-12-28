@@ -8,3 +8,4 @@ captures/
 *.keystore
 *.jks
 .claude/worktrees/
+__pycache__/

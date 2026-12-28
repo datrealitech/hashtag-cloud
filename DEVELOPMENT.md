@@ -19,6 +19,22 @@ the SIL Open Font License (`licenses/BeVietnamPro-OFL.txt`).
 Needs JDK 17+ and the Android SDK (platform 36). Point `local.properties` at it
 with `sdk.dir=...` or open the project in Android Studio.
 
+## Releases
+
+The "Release check" workflow builds the shrunk release, signed with a throwaway
+key, and runs `tools/device/smoke.py` on Android 8 and 16 with guest accounts it
+deletes afterwards. Run it before publishing.
+
+A real release needs the project's own key, which is not in the repository:
+
+```
+HASHCLOUD_KEYSTORE=/path/hashcloud-release.jks HASHCLOUD_KEYSTORE_PASSWORD=... \
+  ./gradlew :app:assembleRelease :app:bundleRelease
+```
+
+Raise `versionCode` each time. Without these variables the release is unsigned.
+Losing the key means installed copies can no longer be updated.
+
 ## README screenshots
 
 The "Screenshots" workflow runs the debug app on an emulator with sample data
