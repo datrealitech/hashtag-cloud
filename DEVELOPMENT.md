@@ -32,7 +32,9 @@ HASHCLOUD_KEYSTORE=/path/hashcloud-release.jks HASHCLOUD_KEYSTORE_PASSWORD=... \
   ./gradlew :app:assembleRelease :app:bundleRelease
 ```
 
-Raise `versionCode` each time. Without these variables the release is unsigned.
+Raise `versionCode` each time. The website serves the APK from `docs/`; replace it
+there and update the file name and SHA-256 in `docs/index.html`, `docs/join.html`
+and both READMEs. Without these variables the release is unsigned.
 Losing the key means installed copies can no longer be updated.
 
 ## README screenshots

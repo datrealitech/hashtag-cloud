@@ -20,3 +20,6 @@ button:active { transform:translateY(3px); box-shadow:0 1px 0 var(--ink); }
 button:disabled { background:#DCDFF0; color:var(--muted); box-shadow:none; cursor:default; }
 #status { font-weight:700; margin-top:16px; } #status.ok { color:var(--mint); } #status.err { color:var(--danger); }
 hr { border:0; border-top:2px solid var(--ink); margin:40px 0; }
+.open { display:block; text-align:center; text-decoration:none; font-weight:700; font-size:17px; color:#fff; background:var(--cobalt); border:2px solid var(--ink); border-radius:16px; padding:15px; box-shadow:0 4px 0 var(--ink); }
+.open:active { transform:translateY(3px); box-shadow:0 1px 0 var(--ink); }
+.second { color:var(--ink); background:var(--mango); }

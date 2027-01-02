@@ -17,6 +17,12 @@
 
 </div>
 
+<div align="center">
+
+[![Tải cho Android](https://img.shields.io/badge/T%E1%BA%A3i%20v%E1%BB%81-APK%201.0.0-2F3BD6?style=for-the-badge&logo=android&logoColor=white&labelColor=1B1A3A)](https://datrealitech.github.io/hashtag-cloud/hashcloud-1.0.0.apk)
+
+</div>
+
 **Hash Cloud** là ứng dụng Android chia sẻ tệp bằng hashtag. Tạo `#dalat_2026`, thả ảnh và tài liệu vào, ai tham gia hashtag cũng nhận được. Không cần quản lý thư mục, không cần xin email từng người.
 
 ## Ảnh chụp màn hình
@@ -53,7 +59,13 @@
 | **Công cụ an toàn** | Báo cáo tệp, chặn người, xóa thành viên, xóa tài khoản cùng mọi tệp của mình. |
 | **Tiếng Việt và tiếng Anh** | Tự theo ngôn ngữ của máy. |
 
-## Bắt đầu nhanh
+## Cài đặt
+
+Tải [`hashcloud-1.0.0.apk`](https://datrealitech.github.io/hashtag-cloud/hashcloud-1.0.0.apk) trên điện thoại Android 8.0 trở lên, mở tệp và cho phép cài từ nguồn này nếu được hỏi.
+
+<sub>SHA-256: `a0f2de4132ea2b4de17de8f21a3d8b421b15f42c2a48952585c6f0ca6567797b`</sub>
+
+## Tự build từ mã nguồn
 
 Cần JDK 17 trở lên và Android SDK (platform 36).
 

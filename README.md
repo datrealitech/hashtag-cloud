@@ -17,6 +17,12 @@
 
 </div>
 
+<div align="center">
+
+[![Download for Android](https://img.shields.io/badge/Download-APK%201.0.0-2F3BD6?style=for-the-badge&logo=android&logoColor=white&labelColor=1B1A3A)](https://datrealitech.github.io/hashtag-cloud/hashcloud-1.0.0.apk)
+
+</div>
+
 **Hash Cloud** is a native Android app for sharing files through hashtags. Create `#dalat_2026`, drop in photos and documents, and everyone who joins the hashtag gets them. No folders to manage and no email addresses to collect.
 
 ## Screenshots
@@ -53,7 +59,13 @@
 | **Safety tools** | Report files, block people, remove members, delete your account and all your files. |
 | **English and Vietnamese** | Follows the phone's language. |
 
-## Quick start
+## Install
+
+Download [`hashcloud-1.0.0.apk`](https://datrealitech.github.io/hashtag-cloud/hashcloud-1.0.0.apk) on a phone with Android 8.0 or later, open it, and allow installing from that source if asked.
+
+<sub>SHA-256: `a0f2de4132ea2b4de17de8f21a3d8b421b15f42c2a48952585c6f0ca6567797b`</sub>
+
+## Build from source
 
 You need JDK 17+ and the Android SDK (platform 36).
 
